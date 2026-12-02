@@ -100,9 +100,9 @@ pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;bor
 <input type="file" id="packfile" accept=".json,application/json,text/plain" class="hide">
 <input type="file" id="objfile" accept=".obj" class="hide">
 <input type="file" id="photofile" accept="image/*" capture="environment" class="hide">
-<script src="engine.js?v=1796171877"></script>
-<script src="export.js?v=1796171877"></script>
-<script src="ar.js?v=1796171877"></script>
+<script src="engine.js?v=1796172274"></script>
+<script src="export.js?v=1796172274"></script>
+<script src="ar.js?v=1796172274"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -329,7 +329,7 @@ async function saveProject(p,m){const id=packId(p);LS.set('sv:pack:'+id,p);LS.se
   if(db){try{await db.doc('projects/'+id).set(p);await db.doc('models/'+id).set(m)}catch(e){setSync('Saved on this device only')}}}
 async function getModel(){if(model&&model._pid===pid)return model;let m=LS.get('sv:model:'+pid);
   if(!m&&db){try{const d=await db.doc('models/'+pid).get();if(d.exists)m=d.data()}catch(e){}}
-  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796171877')).json()}catch(e){}}
+  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796172274')).json()}catch(e){}}
   if(m){model=m;model._pid=pid}return m}
 $('#packfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
   if(j.kind==='scanverify-project'){const id=packId(j.pack);if(j.model)LS.set('sv:model:'+id,j.model);const cur0=LS.get('sv:'+id);if(j.state&&(!cur0||Object.keys(j.state.R||{}).length>=Object.keys(cur0.R||{}).length))LS.set('sv:'+id,j.state);model=null;loadPack(j.pack,false);LS.set('sv:last',id)}
@@ -386,7 +386,7 @@ function fillTest(){let s=1;const rnd=()=>{s=(s*16807)%2147483647;return s/21474
 let testFlag=false;
 function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===n));['measure','items','project','finish'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==n));if(n==='project')renderProject();if(n==='items')renderItems();if(n==='finish')renderFinish()}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)switchTab(b.dataset.tab)};
-async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796171877')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
+async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796172274')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
 // ---------- boot
 document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'ftin';showTarget();renderProject();renderItems();renderFinish();
 const last=LS.get('sv:last');if(last&&LS.get('sv:pack:'+last))loadPack(LS.get('sv:pack:'+last),true);

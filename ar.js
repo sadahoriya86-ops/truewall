@@ -20,9 +20,10 @@ async function start(o) {
   if (!navigator.xr) throw new Error('This browser has no AR support. Use Chrome on an Android phone with Google Play Services for AR.');
   let ui = document.getElementById('svar');
   if (!ui) { ui = document.createElement('div'); ui.id = 'svar'; document.body.appendChild(ui); const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
-  ui.innerHTML = `<canvas id="svarc"></canvas><div class="top"><b id="svart">Point at the floor</b><div id="svarm" style="font-size:14px;margin-top:4px"></div></div>
+  ui.innerHTML = `<canvas id="svarc"></canvas><div class="top"><b id="svart">Point at the floor</b><div id="svarm" style="font-size:14px;margin-top:4px"></div>
+   <div id="svlz" style="display:none;margin-top:8px;gap:6px;align-items:center"><span style="font-size:14px;white-space:nowrap">Laser last wall</span><input id="svlzv" autocomplete="off" style="flex:1;min-width:0;min-height:42px;font-size:18px;border-radius:8px;border:0;padding:4px 8px"><button id="svlzok" style="min-width:64px;min-height:42px">Set</button></div><div id="svlzs" style="font-size:13px;margin-top:4px"></div></div>
    <div class="bot"><button id="svb-undo">Undo</button><button id="svb-main" class="pri">Set floor</button><button id="svb-close" disabled>Close room</button><button id="svb-door" disabled>Door</button><button id="svb-done" disabled>Done</button><button id="svb-exit">Exit</button></div>
-   <div class="dlg" id="svdlg"><b>Ceiling height for this room</b><div style="font-size:14px;margin-top:4px">Type a laser reading, or aim the phone at the ceiling and tap Measure.</div><input id="svh" autocomplete="off"><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="svhm">Measure</button><button id="svhok" class="pri">Save room</button></div></div>`;
+   <div class="dlg" id="svdlg"><b>Ceiling height for this room</b><div style="font-size:14px;margin-top:4px">Type a laser reading, or aim the phone at the ceiling and tap Measure.</div><input id="svh" autocomplete="off"><div style="font-size:14px">Closing wall laser length (optional)</div><input id="svhl" autocomplete="off" placeholder="leave blank to skip"><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="svhm">Measure</button><button id="svhok" class="pri">Save room</button></div></div>`;
   ui.style.display = 'block'; ui.addEventListener('beforexrselect', e => e.preventDefault());
   const $ = id => ui.querySelector('#' + id);
   const cv = $('svarc'), cx = cv.getContext('2d');
@@ -36,7 +37,7 @@ async function start(o) {
   session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
   const ref = await session.requestReferenceSpace('local'), viewer = await session.requestReferenceSpace('viewer');
   const hitSrc = await session.requestHitTestSource({ space: viewer });
-  const S = { floorY: null, rooms: [], cur: [], mode: 'floor', reticle: null, hit: null, door: null, pendingRoom: null };
+  const S = { floorY: null, rooms: [], cur: [], lens: [], mode: 'floor', reticle: null, hit: null, door: null, pendingRoom: null, sampling: null };
   const plan = p => [p[0], -p[2]];
   const toWorld = (q, y) => [q[0], y, -q[1]];
   const setText = (t, m) => { $('svart').textContent = t; $('svarm').textContent = m || ''; };
@@ -45,6 +46,8 @@ async function start(o) {
     $('svb-close').disabled = !(S.mode === 'corners' && S.cur.length >= 3);
     $('svb-door').disabled = !S.rooms.length || S.mode === 'floor'; $('svb-door').textContent = S.mode === 'door' ? 'Cancel door' : 'Door';
     $('svb-done').disabled = !S.rooms.length || S.cur.length > 0;
+    $('svlz').style.display = S.mode === 'corners' && S.cur.length >= 2 ? 'flex' : 'none';
+    const nl = S.lens.filter(v => v > 0).length; $('svlzs').textContent = S.mode === 'corners' && S.cur.length >= 2 ? (nl ? `${nl} wall(s) laser-locked in this room` : 'Optional: laser each wall corner to corner for exact lengths') : '';
     if (S.mode === 'floor') setText('Point at the floor', 'Move the phone slowly until a dot appears on the floor, then tap Set floor.');
     else if (S.mode === 'corners') setText(S.cur.length ? `Room ${S.rooms.length + 1}: corner ${S.cur.length + 1}` : `Room ${S.rooms.length + 1}: first corner`, 'Aim the dot where the wall meets the floor at each corner, going around the room. Tap Close room after the last corner.');
     else if (S.mode === 'door') setText(S.door ? 'Tap the other side of the door' : 'Aim at one side of a doorway', 'Put the dot on the floor right at the door jamb.');
@@ -54,16 +57,17 @@ async function start(o) {
   $('svb-main').onclick = () => {
     if (S.mode === 'floor') { if (!S.hit) return; S.floorY = S.hit[1]; S.mode = 'corners'; refresh(); return; }
     if (!S.reticle) return; const p = plan(S.reticle);
-    if (S.mode === 'corners') { if (S.cur.length >= 3 && Math.hypot(p[0] - S.cur[0][0], p[1] - S.cur[0][1]) < 0.25) { closeRoom(); return; } S.cur.push(p); refresh(); return; }
+    if (S.mode === 'corners') { if (S.cur.length >= 3 && Math.hypot(p[0] - S.cur[0][0], p[1] - S.cur[0][1]) < 0.25) { closeRoom(); return; } if (S.sampling) return; S.sampling = { pts: [], until: performance.now() + 600 }; setText('Hold steady…', 'Averaging the corner position'); return; }
     if (S.mode === 'door') { const e = edgeNear(p); if (!e) { setText('Not near a wall', 'Aim the dot at the floor right next to a wall you already traced.'); return; }
       if (!S.door) { S.door = e; refresh(); } else { if (e.ri !== S.door.ri || e.k !== S.door.k) { setText('Both sides must be on the same wall', 'Tap Door start again.'); S.door = null; return; }
         S.rooms[e.ri].doors.push({ edge: e.k, t0: S.door.t, t1: e.t }); S.door = null; S.mode = 'corners'; refresh(); } }
   };
-  function closeRoom() { if (S.cur.length < 3) return; S.pendingRoom = { pts: S.cur.slice(), doors: [], h: null }; S.cur = []; $('svh').value = o.fmt ? o.fmt(2.4384) : '2.44'; $('svdlg').style.display = 'block'; }
+  $('svlzok').onclick = () => { const v = o.parse ? o.parse($('svlzv').value) : parseFloat($('svlzv').value); const k = S.cur.length - 2; if (!(v > 0.2 && v < 100) || k < 0) { $('svlzv').style.outline = '3px solid #e4002b'; return; } $('svlzv').style.outline = ''; S.lens[k] = v; $('svlzv').value = ''; refresh(); };
+  function closeRoom() { if (S.cur.length < 3) return; S.pendingRoom = { pts: S.cur.slice(), lens: S.lens.slice(), doors: [], h: null }; S.cur = []; S.lens = []; $('svhl').value = ''; $('svh').value = o.fmt ? o.fmt(2.4384) : '2.44'; $('svdlg').style.display = 'block'; }
   $('svb-close').onclick = closeRoom;
   $('svhm').onclick = () => { if (S.ceilHit != null && S.floorY != null) { const h = S.ceilHit - S.floorY; if (h > 1.8 && h < 15) $('svh').value = o.fmt ? o.fmt(h) : h.toFixed(3); } };
-  $('svhok').onclick = () => { const v = o.parse ? o.parse($('svh').value) : parseFloat($('svh').value); if (!v || v < 1.5 || v > 20) { $('svh').style.borderColor = '#e4002b'; return; } S.pendingRoom.h = v; S.rooms.push(S.pendingRoom); S.pendingRoom = null; $('svdlg').style.display = 'none'; refresh(); };
-  $('svb-undo').onclick = () => { if (S.mode === 'door' && S.door) { S.door = null; } else if (S.cur.length) S.cur.pop(); else if (S.rooms.length && S.rooms[S.rooms.length - 1].doors.length) S.rooms[S.rooms.length - 1].doors.pop(); else if (S.rooms.length) { S.cur = S.rooms.pop().pts; } refresh(); };
+  $('svhok').onclick = () => { const v = o.parse ? o.parse($('svh').value) : parseFloat($('svh').value); if (!v || v < 1.5 || v > 20) { $('svh').style.borderColor = '#e4002b'; return; } S.pendingRoom.h = v; const cl = $('svhl').value.trim() ? (o.parse ? o.parse($('svhl').value) : parseFloat($('svhl').value)) : null; if (cl > 0.2) S.pendingRoom.lens[S.pendingRoom.pts.length - 1] = cl; S.rooms.push(S.pendingRoom); S.pendingRoom = null; $('svdlg').style.display = 'none'; refresh(); };
+  $('svb-undo').onclick = () => { if (S.mode === 'door' && S.door) { S.door = null; } else if (S.cur.length) { S.cur.pop(); S.lens.length = Math.max(0, S.cur.length - 1); } else if (S.rooms.length && S.rooms[S.rooms.length - 1].doors.length) S.rooms[S.rooms.length - 1].doors.pop(); else if (S.rooms.length) { const r = S.rooms.pop(); S.cur = r.pts; S.lens = (r.lens || []).slice(0, r.pts.length - 1); } refresh(); };
   $('svb-door').onclick = () => { S.mode = S.mode === 'door' ? 'corners' : 'door'; S.door = null; refresh(); };
   let finished = false;
   $('svb-done').onclick = () => { finished = true; session.end(); };
@@ -82,6 +86,8 @@ async function start(o) {
     S.ceilHit = S.hit && S.floorY != null && S.hit[1] > S.floorY + 1.5 ? S.hit[1] : (S.ceilHit ?? null);
     if (S.floorY == null) S.reticle = S.hit;
     else { S.reticle = null; if (fwd[1] < -0.03) { const tt = (S.floorY - org[1]) / fwd[1]; if (tt > 0 && tt < 20) S.reticle = [org[0] + fwd[0] * tt, S.floorY, org[2] + fwd[2] * tt]; } }
+    if (S.sampling) { if (S.reticle) S.sampling.pts.push(S.reticle); if (performance.now() >= S.sampling.until && S.sampling.pts.length >= 3) { const Q = S.sampling.pts, m = [0, 0]; Q.forEach(q => { const p = plan(q); m[0] += p[0] / Q.length; m[1] += p[1] / Q.length; });
+        const sd = Math.sqrt(Q.reduce((a, q) => { const p = plan(q); return a + (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2; }, 0) / Q.length); S.sampling = null; S.cur.push(m); refresh(); if (sd > 0.03) setText('Corner added (phone moved)', 'Hold the phone still for a moment when you tap; Undo and redo if the dot jumped.'); } }
     const view = pose.views[0], P = view.projectionMatrix, V = view.transform.inverse.matrix;
     const proj = w => { const c = mat4mulv(P, mat4mulv(V, [w[0], w[1], w[2], 1])); if (c[3] <= 0.01) return null; return [(c[0] / c[3] + 1) / 2 * W, (1 - c[1] / c[3]) / 2 * H]; };
     const line = (a, b, col, wd) => { const A = proj(a), B = proj(b); if (!A || !B) return; cx.strokeStyle = col; cx.lineWidth = wd; cx.beginPath(); cx.moveTo(A[0], A[1]); cx.lineTo(B[0], B[1]); cx.stroke(); };

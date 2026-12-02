@@ -320,7 +320,7 @@ async function prepare(V, F, opts = {}, progress = async () => {}) {
 // ---------------------------------------------------------------- AR room capture -> model
 // rooms: [{pts:[[x,y],...] (floor corners in metres, plan coords), h: ceiling height m, doors:[{edge:k, t0, t1, head}] (t along edge from corner k, metres)}]
 function fromRooms(rooms, opts = {}) {
-  const S = [], openings = [], ceil = [], snapDeg = opts.square === false ? 0 : 4;
+  const S = [], openings = [], ceil = [], snapDeg = opts.square === false ? 0 : 4, lock = [];
   // dominant direction from the longest edge across all rooms, used for squaring walls
   let best = null; for (const r of rooms) for (let k = 0; k < r.pts.length; k++) { const a = r.pts[k], b = r.pts[(k + 1) % r.pts.length], L = norm(sub(b, a)); if (!best || L > best[0]) best = [L, Math.atan2(b[1] - a[1], b[0] - a[0]) * R2D]; }
   const base = best ? best[1] : 0;
@@ -345,21 +345,29 @@ function fromRooms(rooms, opts = {}) {
       for (let q = 0; q < ds.length; q++) { const w1 = pieces[q], w2 = pieces[q + 1]; if (w1 != null && w2 != null) openings.push({ w1, e1: 'b', w2, e2: 'a', width: ds[q][1] - ds[q][0], head: ds[q][2] ?? null }); }
       edgePieces.push(pieces);
     }
+    // laser lengths: edge k length = distance between the walls of edge k-1 and edge k+1 (when those are parallel)
+    if (r.lens) for (let k = 0; k < n; k++) { const L = r.lens[k]; if (!(L > 0.2)) continue; const A = (edgePieces[(k - 1 + n) % n] || []).filter(x => x != null), B = (edgePieces[(k + 1) % n] || []).filter(x => x != null);
+      if (!A.length || !B.length) continue; const i = A[A.length - 1], j = B[0]; if (angdiff(S[i].dir, S[j].dir) < 1.5) lock.push([i, j, L]); }
     // join corners: last piece of edge k to first piece of edge k+1
     for (let k = 0; k < n; k++) { const A = (edgePieces[k] || []).filter(x => x != null), B = (edgePieces[(k + 1) % n] || []).filter(x => x != null); if (!A.length || !B.length) continue;
       const i = A[A.length - 1], j = B[0]; S[i].jb = j; S[j].ja = i; }
   }
   rebuildEndpoints(S);
   S.forEach((s, i) => s.id = wid(i));
+  let locked = 0;
+  if (lock.length) { const M0 = { walls: S, columns: [], floor_spots: [] }; const meas = lock.map(([i, j, L]) => [{ type: 'span', walls: [S[i].id, S[j].id] }, L]);
+    const [M1] = solve(M0, meas, { sigScan: 0.15 }); M1.walls.forEach((w, k) => { S[k].off = w.off; S[k].a = w.a; S[k].b = w.b; }); rebuildEndpoints(S); locked = lock.length; }
   const free = freeEnds(S).filter(([i, e]) => !openings.some(o => (o.w1 === i && o.e1 === e) || (o.w2 === i && o.e2 === e)));
-  const T = buildTargets(S, openings, [], ceil, free);
+  const lockedPairs = new Set(lock.map(([i, j]) => [S[i].id, S[j].id].sort().join('|')));
+  const T = buildTargets(S, openings, [], ceil, free).filter(t => !(t.type === 'span' && lockedPairs.has([...t.walls].sort().join('|'))));
+  T.forEach((t, k) => t.tid = 'T' + String(k + 1).padStart(3, '0'));
   const created = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const areas = { floor_m2: Math.round(floorA * 10) / 10, ceiling_m2: Math.round(floorA * 10) / 10, ceilings: [...bands].map(([h, m2]) => ({ h, m2: Math.round(m2 * 10) / 10 })) };
-  const model = { project: opts.name || 'Project', level: opts.level || 'Level 1', z0: 0, units: 'm', created, source: 'ar', walls: S, openings, columns: [], floor_spots: [], ceilings: ceil, areas, free_ends: free, directions: [] };
+  const model = { project: opts.name || 'Project', level: opts.level || 'Level 1', z0: 0, units: 'm', created, source: 'ar', laser_locked: locked, walls: S, openings, columns: [], floor_spots: [], ceilings: ceil, areas, free_ends: free, directions: [] };
   const r4 = v => Math.round(v * 1e4) / 1e4;
   const pack = { kind: 'scanverify-survey-pack', version: 1, project: model.project, level: model.level, created, units: 'm', source: 'ar',
     walls: S.map(s => ({ id: s.id, a: s.a.map(r4), b: s.b.map(r4), ret: false })), columns: [], targets: roundDeep(T) };
-  return { model: compactModel(model), pack, stats: { walls: S.length, openings: openings.length, columns: 0, targets: T.length, open_ends: free.length, rooms: rooms.length } };
+  return { model: compactModel(model), pack, stats: { walls: S.length, openings: openings.length, columns: 0, targets: T.length, open_ends: free.length, rooms: rooms.length, laser_locked: locked } };
 }
 function roundDeep(x) { if (typeof x === 'number') return Math.round(x * 1e4) / 1e4; if (Array.isArray(x)) return x.map(roundDeep); if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = roundDeep(x[k]); return o; } return x; }
 function compactModel(m) { const M = roundDeep(m); M.walls.forEach(s => { s.off = Math.round(s.off * 1e6) / 1e6; }); M.areas = m.areas; M.ceilings = M.ceilings.map(c => ({ xy: c.xy.map(v => Math.round(v * 100) / 100), h: Math.round(c.h * 10000) / 10000 })); M.floor_spots = M.floor_spots.map(p => p.map(v => Math.round(v * 1000) / 1000)); return M; }
@@ -382,13 +390,18 @@ function solveDense(A, b) { const n = b.length, M = A.map((r, i) => [...r, b[i]]
     for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } }
   const x = new Array(n).fill(0); for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / M[r][r]; } return x; }
 const clone = x => JSON.parse(JSON.stringify(x));
-function solve(M0, meas) {
+function solve(M0, meas, o = {}) {
+  const sigScan = o.sigScan || SIG_SCAN;
   const M = clone(M0), S = M.walls, W = idxOf(M), info = {}; const spans = meas.filter(([t]) => t.type === 'span'); let k = 1;
   if (spans.length >= 3) { let a = 0, b = 0; for (const [t, m] of spans) { const s = modelValue(M, t, W); a += s * m; b += s * s; } k = a / b; let cx = 0, cy = 0; for (const s of S) { cx += (s.a[0] + s.b[0]) / 2; cy += (s.a[1] + s.b[1]) / 2; } applyScale(M, k, [cx / S.length, cy / S.length]); }
-  info.scale = k; const G = planeGroups(S), planes = [...new Set(G)].sort((a, b) => a - b), P = new Map(planes.map((p, n) => [p, n])); const nc = M.columns.length, nu = planes.length + 3 * nc;
+  info.scale = k; const G = planeGroups(S), planes = [...new Set(G)].sort((a, b) => a - b), P = new Map(planes.map((p, n) => [p, n]));
+  // walls in one plane group are the same physical plane: put them at one common position first
+  for (const g of planes) { const mem = S.map((s, i) => i).filter(i => G[i] === g); if (mem.length < 2) continue; let sw = 0, so = 0;
+    for (const i of mem) { const L = Math.max(norm(sub(S[i].b, S[i].a)), 0.01); sw += L; so += L * sgnOf(S[g], S[i]) * S[i].off; } const m = so / sw;
+    for (const i of mem) { const tgt = sgnOf(S[g], S[i]) * m, dl = tgt - S[i].off; if (dl) { const nv = frame(S[i].dir)[0]; S[i].off = tgt; S[i].a = add(S[i].a, mul(nv, dl)); S[i].b = add(S[i].b, mul(nv, dl)); } } } const nc = M.columns.length, nu = planes.length + 3 * nc;
   // normal equations: N = sum w^2 r r^T, rhs = sum w^2 r b ; prior rows are diagonal
   const N = Array.from({ length: nu }, () => new Float64Array(nu)), rhs = new Float64Array(nu);
-  for (let p = 0; p < planes.length; p++) N[p][p] += 1 / SIG_SCAN ** 2; for (let q = planes.length; q < nu; q++) N[q][q] += 1 / SIG_COL ** 2;
+  for (let p = 0; p < planes.length; p++) N[p][p] += 1 / sigScan ** 2; for (let q = planes.length; q < nu; q++) N[q][q] += 1 / SIG_COL ** 2;
   const addRow = (r, b, sig) => { const w2 = 1 / sig ** 2, ks = Object.keys(r).map(Number); for (const a of ks) { rhs[a] += w2 * r[a] * b; for (const c of ks) N[a][c] += w2 * r[a] * r[c]; } };
   for (const [t, m] of meas) { const r = {};
     if (t.type === 'span' || t.type === 'thickness') { const i = W[t.walls[0]], j = W[t.walls[1]], sg = sgnOf(S[i], S[j]), d = sg * S[j].off - S[i].off, sd = Math.sign(d); const pj = P.get(G[j]), pi = P.get(G[i]); r[pj] = (r[pj] || 0) + sd * sg; r[pi] = (r[pi] || 0) - sd; addRow(r, m - Math.abs(d), SIG_LASER); }
@@ -445,6 +458,6 @@ function placeItems(M, items, log) { const S = M.walls, W = idxOf(M), out = [], 
     } catch (e) { log.push({ tid: it.id || '', type: ty, ref: it.label || '', flag: 'Could not place: ' + e.message }); } }
   return out; }
 
-const api = { parseOBJ, orientMesh, sampleMesh, prepare, fromRooms, finalize, frame, angdiff, lineInter, distseg, freeEnds, rebuildEndpoints, solveDense };
+const api = { parseOBJ, orientMesh, sampleMesh, prepare, fromRooms, solve, planeGroups, finalize, frame, angdiff, lineInter, distseg, freeEnds, rebuildEndpoints, solveDense };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SVEngine = api;
 })(typeof self !== 'undefined' ? self : this);
