@@ -3,82 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#e4002b">
+<meta name="theme-color" content="#0c0e12">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>TrueWall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a site tool you trust in bad light, gloves on; no decoration.
-   IDEA: a surveyor's field book clipped to the drawing: plan on top, the next reading below.
-   PICTURE: the live plan itself, the current measurement drawn on it in signal red.
-   COLOUR and TYPE: white, black, signal red, one grey; Archivo wide for numbers.
-   LAYOUT: plan band, task card under it; checklist beside it on wide screens. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--red:#e4002b;--ok:light-dark(#0a7a3d,#3ccf7e);--panel:light-dark(#f4f4f4,#171717);--wall:light-dark(#111,#e8e8e8)}
+/* VOICE: a pro site tool: fast, calm, high contrast, gloves-on targets.
+   IDEA: a laser rangefinder's screen: dark glass, one signal red, one laser green for "verified".
+   PICTURE: the live plan with the current laser shot drawn on it.
+   COLOUR and TYPE: graphite surfaces, signal red #e4002b, laser green; Archivo wide for numbers, Inter for text.
+   LAYOUT: sticky header with progress ring; plan on top; bottom tab bar on phones, top tabs on desktop. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0c0e12);--surf:light-dark(#ffffff,#151920);--surf2:light-dark(#eef0f3,#1d222b);--ink:light-dark(#12151a,#eef1f5);--mut:light-dark(#5d6573,#8f98a6);--line:light-dark(#dde1e6,#262c36);--red:#e4002b;--red2:#ff3355;--ok:light-dark(#0f8f5a,#29d391);--wall:light-dark(#12151a,#e9edf2);--sh:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);border-radius:6px;font-weight:600;cursor:pointer}
-button.pri{background:var(--red);border-color:var(--red);color:#fff}
-button.ghost{border-color:var(--line)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-input,select,textarea{min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);width:100%}
+button{min-height:46px;padding:0 18px;border:1px solid var(--line);background:var(--surf);border-radius:12px;font-weight:600;cursor:pointer;transition:transform .08s,background .15s,border-color .15s}
+button:active{transform:scale(.97)}button:hover{border-color:var(--mut)}
+button.pri{background:linear-gradient(180deg,var(--red2),var(--red));border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(228,0,43,.28)}
+button.ghost{background:transparent}button[disabled]{opacity:.45;pointer-events:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{min-height:48px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surf);width:100%}
 textarea{min-height:64px}
-header{display:flex;gap:12px;align-items:center;padding:10px max(3vw,12px);border-bottom:3px solid var(--ink);flex-wrap:wrap}
-header h1{font:800 22px/1.05 Archivo,system-ui,sans-serif;font-stretch:112%;margin:0}
-header .proj{color:var(--mut);font-size:14px}
-.bar{flex:1 1 160px;height:10px;background:var(--panel);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);width:0}
-.sync{font-size:13px;color:var(--mut);white-space:nowrap}
-nav{display:flex;gap:6px;padding:8px max(3vw,12px);border-bottom:1px solid var(--line);overflow-x:auto}
-nav button{border-color:transparent;flex:none;white-space:nowrap}nav button[aria-current=true]{border-color:var(--ink)}
+header{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;padding:10px max(3vw,14px);background:color-mix(in srgb,var(--surf) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px}.logo svg{width:30px;height:30px;flex:none}
+header h1{font:800 21px/1 Archivo,system-ui,sans-serif;font-stretch:115%;margin:0;letter-spacing:-.01em}
+.projchip{flex:1;min-width:0;display:flex;align-items:center;gap:10px;justify-content:flex-end}
+header .proj{color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring{width:38px;height:38px;flex:none;position:relative}.ring svg{width:38px;height:38px;transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 11px Archivo,sans-serif}
+.bar{display:none}.bar i{display:none}
+.sync{font-size:12px;color:var(--mut);white-space:nowrap;display:flex;align-items:center;gap:6px}.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+nav{display:flex;gap:4px;padding:8px max(3vw,14px);background:var(--surf);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{display:flex;align-items:center;gap:8px;border-color:transparent;background:transparent;flex:none;white-space:nowrap;color:var(--mut)}
+nav button svg{width:20px;height:20px}nav button[aria-current=true]{background:var(--surf2);color:var(--ink)}nav button[aria-current=true] svg{color:var(--red)}
+@media(max-width:959px){nav{position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:space-around;border-top:1px solid var(--line);border-bottom:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surf) 92%,transparent);backdrop-filter:blur(12px)}
+ nav button{flex-direction:column;gap:2px;font-size:11px;min-height:54px;padding:4px 8px;border-radius:10px;flex:1}body{padding-bottom:84px}.sync{display:none}}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
-@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 118px)}#side{border-left:1px solid var(--line);overflow:auto}#left{display:flex;flex-direction:column;overflow:auto}}
-.fig{position:relative;height:46vh;min-height:280px;border-bottom:1px solid var(--line);touch-action:none;background:var(--bg)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 126px)}#side{border-left:1px solid var(--line);overflow:auto;background:var(--surf)}#left{display:flex;flex-direction:column;overflow:auto}}
+.fig{position:relative;height:46vh;min-height:280px;border-bottom:1px solid var(--line);touch-action:none;background:radial-gradient(circle at 50% 40%,var(--surf),var(--bg));background-image:radial-gradient(circle,color-mix(in srgb,var(--mut) 22%,transparent) 1px,transparent 1px);background-size:22px 22px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
-@media(max-width:959px){.fig{position:sticky;top:0;z-index:2;height:36vh;min-height:230px;box-shadow:0 2px 0 var(--ink)}#tab-measure{scroll-margin-top:max(36vh,230px)}body:not([data-tab=measure]):not([data-tab=items]) #fig{display:none}body:not([data-tab=measure]) #side{display:none}}
+@media(max-width:959px){.fig{position:sticky;top:59px;z-index:2;height:34vh;min-height:220px}#tab-measure{scroll-margin-top:calc(max(34vh,220px) + 60px)}body:not([data-tab=measure]):not([data-tab=items]) #fig{display:none}body:not([data-tab=measure]) #side{display:none}}
 body[data-nopack] #fig{display:none}
-.figtools{position:absolute;right:8px;top:8px;display:flex;gap:6px}.figtools button{min-height:40px;padding:0 12px;background:var(--bg)}
-.pickmsg{position:absolute;left:8px;top:8px;background:var(--red);color:#fff;padding:6px 10px;border-radius:6px;font-weight:600;display:none}
-.card{padding:16px max(3vw,14px)}
-.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px;background:var(--panel);margin-right:6px}
-.tid{font:800 30px/1 Archivo,system-ui,sans-serif;font-stretch:118%}
-.big{font:800 clamp(30px,8vw,44px)/1 Archivo,system-ui,sans-serif;font-stretch:112%;text-align:right;padding:6px 12px;height:64px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 140px}
-label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--line)}.chips button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
-.warn{border-left:4px solid var(--red);background:var(--panel);padding:10px 12px;margin-top:10px;display:none}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.acts .pri{flex:1 1 160px}
-.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
-.list li[aria-current=true]{background:var(--panel)}.list .st{width:12px;height:12px;border-radius:50%;border:2px solid var(--mut);flex:none}
+.figtools{position:absolute;right:10px;top:10px;display:flex;gap:6px}.figtools button{min-height:40px;padding:0 12px;background:color-mix(in srgb,var(--surf) 85%,transparent);backdrop-filter:blur(8px);box-shadow:var(--sh)}
+.pickmsg{position:absolute;left:10px;top:10px;background:var(--red);color:#fff;padding:8px 12px;border-radius:10px;font-weight:600;display:none;box-shadow:var(--sh)}
+.card{padding:18px max(3vw,14px)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--surf2);color:var(--mut);margin-right:6px}
+.tid{font:800 32px/1 Archivo,system-ui,sans-serif;font-stretch:118%;letter-spacing:-.01em}
+.big{font:800 clamp(30px,8vw,46px)/1 Archivo,system-ui,sans-serif;font-stretch:112%;text-align:right;padding:6px 14px;height:70px;border-width:2px;border-color:var(--ink)}
+.big:focus{border-color:var(--red);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 18%,transparent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 140px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
+.warn{border:1px solid color-mix(in srgb,var(--red) 45%,transparent);background:color-mix(in srgb,var(--red) 10%,var(--surf));border-radius:12px;padding:12px 14px;margin-top:12px;display:none}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.acts .pri{flex:1 1 160px}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li:hover{background:var(--surf2)}.list li[aria-current=true]{background:var(--surf2);box-shadow:inset 3px 0 0 var(--red)}.list .st{width:12px;height:12px;border-radius:50%;border:2px solid var(--mut);flex:none}
 .list .st.done{background:var(--ok);border-color:var(--ok)}.list .st.skip{background:var(--mut)}.list .st.flag{background:var(--red);border-color:var(--red)}
-.list .tx{flex:1;font-size:14px}.list .v{font-weight:700;white-space:nowrap}
-.filters{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap}.filters select{width:auto}
+.list .tx{flex:1;font-size:14px}.list .v{font-weight:700;white-space:nowrap;font-family:Archivo,sans-serif}
+.filters{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap;position:sticky;top:0;background:var(--surf);z-index:1;border-bottom:1px solid var(--line)}.filters select{width:auto;flex:1}
 .hide{display:none!important}
 .note{font-size:13px;color:var(--mut)}
-.photo img{max-width:160px;border-radius:6px;margin-top:6px;display:block}
+.photo img{max-width:180px;border-radius:12px;margin-top:8px;display:block}
 .items li{cursor:default}
-h2{font:800 22px/1.1 Archivo,system-ui,sans-serif;font-stretch:112%;margin:4px 0 8px}
+h2{font:800 23px/1.15 Archivo,system-ui,sans-serif;font-stretch:110%;margin:4px 0 10px;letter-spacing:-.01em}
+h3{font:700 17px/1.2 Archivo,system-ui,sans-serif;margin:0 0 4px}
 .empty{padding:28px max(3vw,14px)}
-progress{width:100%;height:14px;accent-color:var(--red)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.cards div{border:2px solid var(--line);border-radius:8px;padding:10px}.cards b{display:block;font:800 24px/1.1 Archivo,system-ui,sans-serif}.cards span{font-size:13px;color:var(--mut)}
+progress{width:100%;height:10px;accent-color:var(--red);border-radius:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.cards div{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--sh)}.cards b{display:block;font:800 clamp(19px,5.4vw,25px)/1.1 Archivo,system-ui,sans-serif;font-stretch:104%;white-space:nowrap}.cards span{font-size:13px;color:var(--mut)}
 .steps{margin:0;padding-left:20px}.steps li{margin:4px 0}
-pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;border-radius:6px;max-height:200px;overflow:auto}
+pre{white-space:pre-wrap;font-size:12px;background:var(--surf2);padding:10px;border-radius:10px;max-height:200px;overflow:auto}
+#tab-measure>div:first-child,#tab-items,#tab-finish,#tab-tour{max-width:900px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.tile{text-align:left;display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:18px;min-height:150px;border-radius:18px;background:var(--surf);box-shadow:var(--sh)}
+.tile .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}.tile .ic svg{width:24px;height:24px}
+.tile span{font-size:13px;font-weight:400;color:var(--mut);line-height:1.4}.tile.hero{background:linear-gradient(135deg,#1b1f27,#0d0f13);color:#fff;border-color:#2a303b}.tile.hero span{color:#aeb6c2}.tile.hero .ic{background:var(--red);color:#fff}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--sh);margin-top:14px}
+.pcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.pcard{text-align:left;display:block;padding:14px 16px;border-radius:16px;background:var(--surf);box-shadow:var(--sh);min-height:auto}
+.pcard .pb{height:6px;background:var(--surf2);border-radius:4px;margin-top:10px;overflow:hidden}.pcard .pb i{display:block;height:100%;background:var(--ok)}
+.pcard small{color:var(--mut);font-weight:400}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:#12151a;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;transition:.25s;z-index:60;max-width:90vw;font-size:14px;pointer-events:none}.toast.on{opacity:1;transform:translateX(-50%)}
+@media(min-width:960px){.toast{bottom:30px}}
+.tourbox{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#000;box-shadow:var(--sh)}.tourbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media(max-width:600px){.tourbox{aspect-ratio:3/4}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>TrueWall</h1>
-  <span class="proj" id="proj">No project loaded</span>
-  <div class="bar" title="Progress"><i id="prog"></i></div>
+  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#e4002b"/><path d="M14 46V18h36" fill="none" stroke="#fff" stroke-width="6"/><path d="M26 30h16v16" fill="none" stroke="#fff" stroke-width="4"/><circle cx="42" cy="46" r="4" fill="#fff"/></svg><h1>TrueWall</h1></div>
+  <div class="projchip"><span class="proj" id="proj">No project open</span><div class="ring" title="Progress"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surf2)" stroke-width="4"/><circle id="ringc" cx="18" cy="18" r="15" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/></svg><b id="ringt">0%</b></div></div>
+  <div class="bar"><i id="prog"></i></div>
   <span class="sync" id="sync">Saved on this device</span>
 </header>
 <nav>
-  <button data-tab="project" aria-current="true">Projects</button>
-  <button data-tab="measure">Measure</button>
-  <button data-tab="items">Items</button>
-  <button data-tab="finish">Finish</button>
+  <button data-tab="project" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button data-tab="measure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span>Measure</span></button>
+  <button data-tab="items"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h10"/><circle cx="18" cy="17" r="2"/></svg><span>Items</span></button>
+  <button data-tab="tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span>3D tour</span></button>
+  <button data-tab="finish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Finish</span></button>
 </nav>
 <main>
   <section id="left">
@@ -91,6 +116,7 @@ pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;bor
     <div id="tab-measure" class="card hide"></div>
     <div id="tab-items" class="card hide"></div>
     <div id="tab-finish" class="card hide"></div>
+    <div id="tab-tour" class="card hide"></div>
   </section>
   <aside id="side">
     <div class="filters"><select id="ftype" aria-label="Filter by type"></select><select id="fstat" aria-label="Filter by status"><option value="">All</option><option value="todo">To do</option><option value="done">Done</option><option value="skip">Skipped</option></select></div>
@@ -98,11 +124,13 @@ pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;bor
   </aside>
 </main>
 <input type="file" id="packfile" accept=".json,application/json,text/plain" class="hide">
-<input type="file" id="objfile" accept=".obj" class="hide">
+<input type="file" id="objfile" accept=".obj,.zip,application/zip" class="hide">
+<div class="toast" id="toast" role="status"></div>
 <input type="file" id="photofile" accept="image/*" capture="environment" class="hide">
-<script src="engine.js?v=1796172274"></script>
-<script src="export.js?v=1796172274"></script>
-<script src="ar.js?v=1796172274"></script>
+<script src="fflate.js?v=1796177002"></script>
+<script src="engine.js?v=1796177002"></script>
+<script src="export.js?v=1796177002"></script>
+<script src="ar.js?v=1796177002"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -119,7 +147,8 @@ async function flush(){if(!db||!pid||saving||!dirty)return;saving=true;dirty=fal
   try{await db.doc('results/'+pid).set(resultsJson(false));setSync('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}
   catch(e){dirty=true;setSync(e&&e.code==='invalid_argument'?'Read-only: export instead':'Offline: saved on this device')}
   saving=false;if(dirty)saveT=setTimeout(flush,3000);}
-function setSync(t){$('#sync').textContent=t}
+let toastT=null;function toast(t){const el=$('#toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3200)}
+function setSync(t){$('#sync').textContent=t;if(!/^(Saved on this device|Saving|Synced|Connected|Local only)/.test(t))toast(t)}
 function resultsJson(full){return{kind:'scanverify-results',version:1,project:pack.project,level:pack.level,pack_created:pack.created,updated:new Date().toISOString(),
   results:Object.entries(R).map(([tid,r])=>Object.assign({tid},r)),items,extra_ceilings:xceil,test:Object.values(R).some(r=>r.test)}}
 // ---------- load
@@ -136,7 +165,7 @@ function loadPack(p,fromDb){
   if(db&&!fromDb)db.doc('projects/'+pid).set(p).catch(()=>{});
   if(db)db.doc('results/'+pid).get().then(d=>{if(d.exists){const r=d.data();if(!Object.keys(R).length&&r.results){r.results.forEach(x=>{const{tid,...rest}=x;R[tid]=rest});items=r.items||[];xceil=r.extra_ceilings||[];LS.set('sv:'+pid,{R,items,xceil});renderList();showTarget();renderItems();updProg();drawPlan()}}}).catch(()=>{});
 }
-function updProg(){if(!pack)return;const n=pack.targets.length,d=pack.targets.filter(t=>R[t.tid]).length;$('#prog').style.width=(100*d/n)+'%';$('#prog').parentElement.title=d+' of '+n+' done'}
+function updProg(){if(!pack)return;const n=pack.targets.length,d=pack.targets.filter(t=>R[t.tid]).length,pc=n?Math.round(100*d/n):0;$('#prog').style.width=pc+'%';$('#ringc').setAttribute('stroke-dasharray',pc+' 100');$('#ringt').textContent=pc+'%';$('.ring').title=d+' of '+n+' checks done'}
 // ---------- plan
 const svg=$('#plan');
 function fitView(){const[x0,y0,x1,y1]=bounds,m=2;vb=[x0-m,-(y1+m),x1-x0+2*m,y1-y0+2*m];setVB()}
@@ -198,7 +227,7 @@ function parseVal(s){if(s==null)return null;s=String(s).trim();if(!s)return null
   if(unitMode==='ftin'){let t=s.toLowerCase().replace(/[’′`]/g,"'").replace(/[”″]|''/g,'"').replace(/feet|ft/g,"'").replace(/inches|inch|in/g,'"').replace(/,/g,'.');let ft=0,inch=0;
     if(t.includes("'")){const i=t.indexOf("'");ft=parseFloat(t.slice(0,i))||0;inch=fnum(t.slice(i+1).replace(/"/g,'').replace(/-/g,' '))}
     else if(t.includes('"'))inch=fnum(t.replace(/"/g,'').replace(/-/g,' '));
-    else if(/^-?\d+(\.\d+)?$/.test(t))ft=parseFloat(t);
+    else if(/^-?\d+(\.\d+)?$/.test(t)){const v=parseFloat(t);if(v>=1000)return v/1000;ft=v}
     else{const m=t.match(/^(\d+)[\s-]+(.+)$/);if(!m)return null;ft=+m[1];inch=fnum(m[2].replace(/-/g,' '))}
     const v=(ft*12+inch)*0.0254;return isFinite(v)&&v!==0?v:null}
   s=s.replace(',', '.').replace(/[^0-9.\-]/g,'');if(!s)return null;let v=parseFloat(s);if(!isFinite(v))return null;
@@ -219,9 +248,9 @@ function showTarget(){const el=$('#tab-measure');if(!pack){el.innerHTML='<div cl
   el.innerHTML=`<div><span class="tag">${esc(TYPES[t.type])}</span><span class="tag">${i+1} of ${pack.targets.length}</span>${r.status?`<span class="tag">${r.status==='skip'?'Skipped':'Done'}</span>`:''}</div>
    <div class="tid" style="margin:8px 0 6px">${esc(t.tid)}</div><p style="margin:0 0 6px">${esc(t.text)}</p>${f}
    <div class="warn" id="warn"></div>
+   <div class="acts"><button class="ghost" id="prev">Back</button><button class="ghost" id="skip">Skip</button><button class="pri" id="save">Save &amp; next</button></div>
    <label for="nt">Note</label><textarea id="nt" placeholder="Anything odd here">${esc(r.note||'')}</textarea>
    <div class="photo"><button class="ghost" id="ph">${r.photo?'Replace photo':'Add photo'}</button><span id="phv"></span></div>
-   <div class="acts"><button class="ghost" id="prev">Back</button><button class="ghost" id="skip">Skip</button><button class="pri" id="save">Save &amp; next</button></div>
    <p class="note">Testing without a laser? Type any reading and press Save. Laser in keyboard mode? Readings land in the box and Enter saves. Units are set on the Projects tab (now: ${UL()}). Feet-inches accepts 12' 6 1/4", 12 6, 150" or 12.52.</p>`;
   const v1=$('#v1');if(v1){v1.focus({preventScroll:true});v1.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v2=$('#v2');if(v2&&!v2.value&&document.activeElement===v1)v2.focus();else save()}})}
   const v2=$('#v2');if(v2)v2.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}});
@@ -280,60 +309,71 @@ function renderItems(){const el=$('#tab-items');if(!pack){el.innerHTML='<p>Load 
   el.querySelectorAll('[data-delc]').forEach(b=>b.onclick=()=>{xceil.splice(+b.dataset.delc,1);persist();renderItems();drawItems()})}
 // ---------- project
 function renderProject(){const el=$('#tab-project');
-  el.innerHTML=`<h2>Projects</h2>${pack?`<p>Open: <b>${esc(pack.project)}</b> · ${esc(pack.level)}</p><div class="acts"><button class="pri" id="gomeasure">Continue measuring</button></div>`:''}
-  <div id="plist"></div>
-  <h2 style="margin-top:24px">New project</h2>
-  <div class="row"><div><label for="npn">Project name</label><input id="npn" placeholder="e.g. 275 Main St, Unit 4"></div><div><label for="npl">Level</label><input id="npl" value="Level 1"></div></div>
-  <h2 style="margin-top:18px;font-size:19px">Scan with this phone</h2>
-  <p class="note">Android phone with Chrome: walk each room and tap the corners where the walls meet the floor, mark the doors, enter the ceiling height. The app builds the walls, then the Measure tab tightens them with your laser.</p>
-  <div class="acts"><button class="pri" id="arscan">Start AR room scan</button></div><p class="note" id="arnote"></p>
-  <h2 style="margin-top:18px;font-size:19px">Or import a 3D scan (.obj)</h2>
-  <ol class="steps"><li><b>iPhone / iPad Pro with LiDAR:</b> scan with a free app such as 3D Scanner App or Scaniverse, export <b>OBJ</b>, then choose it here.</li><li><b>Matterport:</b> buy the space's MatterPak, unzip it, choose the <b>.obj</b> file.</li><li>Big scans process best on a computer; then use <b>Save project file</b> below to move it to your phone.</li></ol>
-  <div class="acts"><button class="pri" id="npgo">Choose .obj and build</button><button class="ghost" id="ldsample">Try the sample project</button></div>
-  <div id="npprog" class="hide"><p id="npmsg" style="margin:12px 0 6px">Starting…</p><progress id="npbar" max="1" value="0"></progress></div><p class="note" id="npnote"></p>
-  <h2 style="margin-top:24px">Settings</h2>
-  <label for="um">Laser units</label><select id="um"><option value="ftin">Feet &amp; inches</option><option value="auto">Metric auto (under 100 = metres)</option><option value="mm">Always millimetres</option><option value="m">Always metres</option></select>
-  <h2 style="margin-top:24px">Move a project between devices</h2><p class="note">Projects are saved in this browser. To carry one from your computer to your phone (or back), save the project file and open it on the other device. It includes the plan, the checklist and every reading so far.</p>
-  <div class="acts">${pack?'<button id="svproj">Save project file</button>':''}<button class="ghost" id="ldpack">Open a project file</button></div><p class="note" id="fmsg2"></p>`;
-  if($('#svproj'))$('#svproj').onclick=async()=>{const m=await getModel();const data=JSON.stringify({kind:'scanverify-project',version:1,pack,model:m,state:{R,items,xceil}});const old=document.getElementById('fmsg');await save(fname('project.truewall.json'),data);$('#fmsg2').textContent='Saved. Send this file to the other device (email, Drive, AirDrop) and open it there.'};
+  el.innerHTML=`${pack?`<div class="panel" style="margin-top:0;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px"><span class="tag">Open project</span><h2 style="margin:6px 0 0">${esc(pack.project)}</h2><div class="note">${esc(pack.level)} · ${pack.targets.filter(t=>R[t.tid]).length} of ${pack.targets.length} checks done</div></div><button class="pri" id="gomeasure">Continue measuring</button></div>`:''}
+  <h2 style="margin-top:${pack?22:4}px">Start a project</h2>
+  <div class="row" style="margin-top:-4px"><div><label for="npn">Project name</label><input id="npn" placeholder="e.g. 275 Main St, Unit 4"></div><div style="flex:0 1 160px"><label for="npl">Level</label><input id="npl" value="Level 1"></div></div><p class="note" id="arnote"></p>
+  <div class="tiles">
+    <button class="tile hero" id="arscan"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 15l4-7 4 7z"/></svg></div><h3>Scan with this phone</h3><span>Android + Chrome. Tap each room's corners in AR, laser each wall for exact lengths.</span></button>
+    <button class="tile" id="npgo"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></div><h3>Import Matterport</h3><span>Choose the MatterPak .zip straight from Matterport (or its .obj). Add the tour link after.</span></button>
+    <button class="tile" id="npgo2"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="8" r="2.5"/><path d="M10 18h4"/></svg></div><h3>Import LiDAR scan</h3><span>iPhone/iPad Pro: scan in 3D Scanner App or Scaniverse, export OBJ, choose it here.</span></button>
+  </div>
+  <div id="npprog" class="hide panel"><div style="display:flex;justify-content:space-between;gap:10px"><b id="npmsg">Starting…</b><span class="note" id="nppc"></span></div><progress id="npbar" max="1" value="0" style="margin-top:10px"></progress></div><p class="note" id="npnote"></p>
+  <h2 style="margin-top:22px">Your projects</h2><div id="plist" class="pcards"></div>
+  <div class="acts"><button class="ghost" id="ldsample"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg> Try the sample project</button><button class="ghost" id="ldpack">Open a project file</button>${pack?'<button class="ghost" id="svproj">Save project file</button>':''}</div><p class="note" id="fmsg2">Projects live in this browser. Save the project file to move one between your computer and phone.</p>
+  <div class="panel"><h3>Settings</h3><label for="um">Laser units</label><select id="um"><option value="ftin">Feet &amp; inches</option><option value="auto">Metric auto (under 100 = metres)</option><option value="mm">Always millimetres</option><option value="m">Always metres</option></select></div>`;
+  if($('#svproj'))$('#svproj').onclick=async()=>{const m=await getModel();const data=JSON.stringify({kind:'scanverify-project',version:1,pack,model:m,state:{R,items,xceil}});await save(fname('project.truewall.json'),data);$('#fmsg2').textContent='Saved. Send this file to the other device (email, Drive, AirDrop) and open it there.'};
   if($('#gomeasure'))$('#gomeasure').onclick=()=>switchTab('measure');
-  $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode);showTarget();renderItems()};
+  $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode);showTarget();renderItems();toast('Units: '+e.target.selectedOptions[0].textContent)};
   $('#ldpack').onclick=()=>$('#packfile').click();
   $('#ldsample').onclick=async()=>{await loadSample();switchTab('measure')};
-  $('#arscan').onclick=async()=>{const name=$('#npn').value.trim();if(!name){$('#arnote').textContent='Give the project a name first.';$('#npn').focus();return}
-    if(typeof SVAR==='undefined'||!(await SVAR.supported())){$('#arnote').innerHTML='This phone or browser can\'t do AR scanning. It needs <b>Chrome on an Android phone</b> with ARCore. On iPhone, Apple blocks AR in websites: scan with 3D Scanner App or Scaniverse and import the OBJ below.';return}
-    try{await SVAR.start({parse:parseVal,fmt,onDone:async rooms=>{const r=SVEngine.fromRooms(rooms,{name,level:$('#npl')?$('#npl').value.trim()||'Level 1':'Level 1'});r.model.ar_rooms=rooms;await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));switchTab('measure');setSync(`Scanned ${rooms.length} room(s): ${r.stats.walls} walls, ${r.stats.openings} doors, ${r.stats.targets} checks`)},onCancel:()=>{const n=$('#arnote');if(n)n.textContent='Scan cancelled. Nothing was saved.'}})}
+  const needName=()=>{if($('#npn').value.trim())return false;$('#arnote').textContent='Give the project a name first.';$('#npn').focus();return true};
+  $('#arscan').onclick=async()=>{if(needName())return;const name=$('#npn').value.trim();
+    if(typeof SVAR==='undefined'||!(await SVAR.supported())){$('#arnote').innerHTML='This phone or browser can\'t do AR scanning. It needs <b>Chrome on an Android phone</b> with ARCore. On iPhone, Apple blocks AR in websites: use <b>Import LiDAR scan</b> instead.';return}
+    try{await SVAR.start({parse:parseVal,fmt,onDone:async rooms=>{const r=SVEngine.fromRooms(rooms,{name,level:$('#npl')?$('#npl').value.trim()||'Level 1':'Level 1'});r.model.ar_rooms=rooms;await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));switchTab('measure');toast(`Scanned ${rooms.length} room(s): ${r.stats.walls} walls, ${r.stats.laser_locked||0} laser-locked`)},onCancel:()=>{const n=$('#arnote');if(n)n.textContent='Scan cancelled. Nothing was saved.'}})}
     catch(e){$('#arnote').textContent=e.message||String(e)}};
-  $('#npgo').onclick=()=>{if(!$('#npn').value.trim()){$('#npnote').textContent='Give the project a name first.';$('#npn').focus();return}$('#objfile').click()};
+  $('#npgo').onclick=$('#npgo2').onclick=()=>{if(needName())return;$('#objfile').click()};
   listPacks()}
 async function listPacks(){const el=$('#plist');if(!el)return;const seen=new Map();
   try{if(db){const q=await db.collection('projects').get();q.docs.forEach(d=>{const v=d.data();if(v&&v.kind==='scanverify-survey-pack')seen.set(d.id,v.project+' · '+v.level)})}}catch(e){}
   for(const k of LS.keys()){if(k.startsWith('sv:pack:')){const v=LS.get(k);if(v&&!seen.has(k.slice(8)))seen.set(k.slice(8),v.project+' · '+v.level)}}
-  if(!seen.size){el.innerHTML='<p class="note">No projects yet. Start one from a scan, or try the sample.</p>';return}
-  el.innerHTML='<label>Your projects</label>'+[...seen].map(([id,l])=>`<button class="ghost" data-p="${esc(id)}" style="margin:0 6px 6px 0">${esc(l)}</button>`).join('');
+  if(!seen.size){el.innerHTML='<p class="note">No projects yet. Start one above, or try the sample.</p>';return}
+  el.innerHTML=[...seen].map(([id,l])=>{const p=LS.get('sv:pack:'+id),st=LS.get('sv:'+id)||{},n=p?p.targets.length:0,d=Object.keys(st.R||{}).length,pc=n?Math.round(100*d/n):0;
+    return`<button class="pcard" data-p="${esc(id)}"><h3>${esc(l.split(' · ')[0])}</h3><small>${esc(l.split(' · ')[1]||'')}${p&&p.source==='ar'?' · AR scan':p&&p.sample?' · sample':''} · ${pc}% measured</small><div class="pb"><i style="width:${pc}%"></i></div></button>`}).join('');
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{const id=b.dataset.p;let p=LS.get('sv:pack:'+id);
     if(!p&&db){try{const d=await db.doc('projects/'+id).get();if(d.exists)p=d.data()}catch(e){}}
     if(p){loadPack(p,true);LS.set('sv:last',id);switchTab('measure')}})}
 LS.keys=()=>{try{return Object.keys(localStorage)}catch(e){return[]}};
 const tick=()=>new Promise(r=>setTimeout(r,30));
-$('#objfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const name=$('#npn').value.trim()||f.name.replace(/\.obj$/i,''),level=$('#npl').value.trim()||'Level 1';
-  const show=(m,v)=>{$('#npprog').classList.remove('hide');$('#npmsg').textContent=m;$('#npbar').value=v};
-  try{show(`Reading ${f.name} (${(f.size/1e6).toFixed(0)} MB)…`,0.02);await tick();const txt=await f.text();show('Reading the 3D mesh…',0.05);await tick();
+$('#objfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const name=$('#npn').value.trim()||f.name.replace(/\.(obj|zip)$/i,''),level=$('#npl').value.trim()||'Level 1';
+  const show=(m,v)=>{$('#npprog').classList.remove('hide');$('#npmsg').textContent=m;$('#npbar').value=v;$('#nppc').textContent=Math.round(v*100)+'%'};
+  try{show(`Reading ${f.name} (${(f.size/1e6).toFixed(0)} MB)…`,0.02);await tick();const txt=/\.zip$/i.test(f.name)?await objFromZip(f,(m,v)=>show(m,v)):await f.text();show('Reading the 3D mesh…',0.05);await tick();
     const m0=SVEngine.parseOBJ(txt);if(!m0.F.length)throw new Error('No mesh faces found in that file');const F=m0.F,orr=SVEngine.orientMesh(m0.V,F),V=orr.V;show(`Mesh read: ${(F.length/3/1000).toFixed(0)}k faces, up axis ${orr.upAxis.toUpperCase()}${orr.scale!==1?', converted from '+(orr.scale===0.01?'cm':'mm'):''}`,0.08);await tick();
     const r=await SVEngine.prepare(V,F,{name,level},async(m,p)=>{show(m+'…',p);await tick()});
     show(`Done: ${r.stats.walls} walls, ${r.stats.openings} openings, ${r.stats.columns} columns, ${r.stats.targets} things to measure.`,1);
     await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));
     $('#npnote').textContent='Project saved. Open the Measure tab on site.';setTimeout(()=>switchTab('measure'),1200)}
   catch(err){show('Could not build the project: '+(err&&err.message||err),0);$('#npbar').value=0}};
+async function objFromZip(file,show){if(typeof fflate==='undefined')throw new Error('Zip reader did not load; unzip the MatterPak and choose the .obj');
+  const chunks=[];let got=null,seen=0;const uz=new fflate.Unzip();uz.register(fflate.UnzipInflate);
+  uz.onfile=f=>{if(/\.obj$/i.test(f.name)&&!got){got=f.name;f.ondata=(err,dat,final)=>{if(err)throw err;chunks.push(dat)};f.start()}};
+  const rd=file.stream().getReader();for(;;){const{done,value}=await rd.read();if(done){uz.push(new Uint8Array(0),true);break}uz.push(value);seen+=value.length;if(seen%(32<<20)<value.length){show(`Unzipping ${(seen/1e6).toFixed(0)} of ${(file.size/1e6).toFixed(0)} MB…`,0.02+0.03*seen/file.size);await tick()}}
+  if(!got)throw new Error('No .obj file inside that zip');let n=0;for(const c of chunks)n+=c.length;const all=new Uint8Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}return new TextDecoder().decode(all)}
 async function saveProject(p,m){const id=packId(p);LS.set('sv:pack:'+id,p);LS.set('sv:model:'+id,m);model=m;
   if(db){try{await db.doc('projects/'+id).set(p);await db.doc('models/'+id).set(m)}catch(e){setSync('Saved on this device only')}}}
 async function getModel(){if(model&&model._pid===pid)return model;let m=LS.get('sv:model:'+pid);
   if(!m&&db){try{const d=await db.doc('models/'+pid).get();if(d.exists)m=d.data()}catch(e){}}
-  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796172274')).json()}catch(e){}}
+  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796177002')).json()}catch(e){}}
   if(m){model=m;model._pid=pid}return m}
 $('#packfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
   if(j.kind==='scanverify-project'){const id=packId(j.pack);if(j.model)LS.set('sv:model:'+id,j.model);const cur0=LS.get('sv:'+id);if(j.state&&(!cur0||Object.keys(j.state.R||{}).length>=Object.keys(cur0.R||{}).length))LS.set('sv:'+id,j.state);model=null;loadPack(j.pack,false);LS.set('sv:last',id)}
   else{loadPack(j,false);LS.set('sv:last',packId(j))}switchTab('measure')}catch(err){setSync('Could not read that file')}};
+// ---------- 3D tour (Matterport Showcase embed)
+function tourUrl(v){v=String(v||'').trim();if(!v)return null;let id=null;try{const u=new URL(v);if(/(^|\.)matterport\.com$/.test(u.hostname))id=u.searchParams.get('m')}catch(e){if(/^[A-Za-z0-9]{8,14}$/.test(v))id=v}
+  return id&&/^[A-Za-z0-9]{8,14}$/.test(id)?{id,url:'https://my.matterport.com/show/?m='+id+'&play=1&qs=1&brand=0'}:null}
+function renderTour(){const el=$('#tab-tour');if(!pack){el.innerHTML='<h2>3D tour</h2><p>Open a project first.</p>';return}const t=LS.get('sv:tour:'+pid)||pack.tour||'';const T=tourUrl(t);
+  el.innerHTML=`<h2>3D tour</h2>${T?`<div class="tourbox"><iframe src="${esc(T.url)}" allow="xr-spatial-tracking; fullscreen" allowfullscreen title="Matterport tour"></iframe></div><p class="note">Matterport space ${esc(T.id)}. Walk the space here while you work the checklist.</p>`:'<p class="note">Paste the Matterport share link for this space (Share → Link in Matterport). The space must be public or unlisted.</p>'}
+  <div class="row"><div><label for="tl">Matterport link or space ID</label><input id="tl" value="${esc(t)}" placeholder="https://my.matterport.com/show/?m=..."></div><button class="pri" id="tls" style="flex:0 0 auto">Save</button></div><p class="note" id="tln"></p>`;
+  $('#tls').onclick=()=>{const v=$('#tl').value.trim();if(v&&!tourUrl(v)){$('#tln').textContent='That does not look like a Matterport link (it should contain ?m= followed by the space ID).';return}LS.set('sv:tour:'+pid,v);pack.tour=v;LS.set('sv:pack:'+pid,pack);renderTour();toast(v?'Tour linked':'Tour removed')}}
 // ---------- finish
 let final=null;
 function renderFinish(){const el=$('#tab-finish');if(!pack){el.innerHTML='<h2>Finish</h2><p>Open a project first.</p>';return}
@@ -384,9 +424,9 @@ function fillTest(){let s=1;const rnd=()=>{s=(s*16807)%2147483647;return s/21474
     R[t.tid]=r}
   testFlag=true;persist();drawPlan();renderList()}
 let testFlag=false;
-function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===n));['measure','items','project','finish'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==n));if(n==='project')renderProject();if(n==='items')renderItems();if(n==='finish')renderFinish()}
+function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===n));['measure','items','project','finish','tour'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==n));if(n==='project')renderProject();if(n==='items')renderItems();if(n==='finish')renderFinish();if(n==='tour')renderTour();scrollTo({top:0})}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)switchTab(b.dataset.tab)};
-async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796172274')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
+async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796177002')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
 // ---------- boot
 document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'ftin';showTarget();renderProject();renderItems();renderFinish();
 const last=LS.get('sv:last');if(last&&LS.get('sv:pack:'+last))loadPack(LS.get('sv:pack:'+last),true);
