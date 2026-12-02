@@ -1,4 +1,4 @@
-/* ScanVerify AR room capture (WebXR immersive-ar + hit-test + dom-overlay). Android Chrome with ARCore.
+/* TrueWall AR room capture (WebXR immersive-ar + hit-test + dom-overlay). Android Chrome with ARCore.
    SVAR.supported() -> Promise<bool>;  SVAR.start({parse, fmt, onDone(rooms), onCancel, onError}) */
 (function (root) {
 'use strict';

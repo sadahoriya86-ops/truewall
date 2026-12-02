@@ -1,4 +1,4 @@
-/* ScanVerify exporters: DXF (R12, opens in every CAD program), IFC4 (Revit), HTML report. */
+/* TrueWall exporters: DXF (R12, opens in every CAD program), IFC4 (Revit), HTML report. */
 (function (root) {
 'use strict';
 const E = (typeof module !== 'undefined' && module.exports) ? require('./engine.js') : root.SVEngine;
@@ -78,7 +78,7 @@ function ifc(M, title) {
   const rect = (x, y, cx = 0, cy = 0) => e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${e(`IFCAXIS2PLACEMENT2D(${P2([cx, cy])},$)`)},${r(x)},${r(y)})`);
   const circ = rad => e(`IFCCIRCLEPROFILEDEF(.AREA.,$,${e(`IFCAXIS2PLACEMENT2D(${P2([0, 0])},$)`)},${r(rad)})`);
   const pset = (el, props) => { const ps = Object.entries(props).map(([k, v]) => e(`IFCPROPERTYSINGLEVALUE(${str(k)},$,${typeof v === 'boolean' ? `IFCBOOLEAN(.${v ? 'T' : 'F'}.)` : typeof v === 'number' ? `IFCREAL(${r(v)})` : `IFCLABEL(${str(v)})`},$)`));
-    const s = e(`IFCPROPERTYSET('${guid()}',$,'ScanVerify',$,(${ps.join(',')}))`); e(`IFCRELDEFINESBYPROPERTIES('${guid()}',$,$,$,(${el}),${s})`); };
+    const s = e(`IFCPROPERTYSET('${guid()}',$,'TrueWall',$,(${ps.join(',')}))`); e(`IFCRELDEFINESBYPROPERTIES('${guid()}',$,$,$,(${el}),${s})`); };
   const S = M.walls, z0 = M.z0, used = new Set();
   S.forEach((s, i) => {
     if (used.has(i)) return; let a = s.a, b = s.b; const Ln = norm(sub(b, a)); if (Ln < 0.02) return;
@@ -104,7 +104,7 @@ function ifc(M, title) {
     elems.push(e(`IFCWINDOW('${guid()}',$,'Glazing (field)',$,$,${place([p[0], p[1], z0 + sill], [0, 0, 1], [u[0], u[1], 0])},${solid(rect(Ln, 0.05, Ln / 2, 0), Math.max(head - sill, 0.1))},$,${r(head - sill)},${r(Ln)},.WINDOW.,.NOTDEFINED.,$)`)); }
   if (elems.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid()}',$,$,$,(${elems.join(',')}),${sto})`);
   const now = new Date().toISOString().slice(0, 19);
-  return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [DesignTransferView]'),'2;1');\nFILE_NAME(${str(title + '.ifc')},'${now}',(''),(''),'ScanVerify','ScanVerify','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${L.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
+  return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [DesignTransferView]'),'2;1');\nFILE_NAME(${str(title + '.ifc')},'${now}',(''),(''),'TrueWall','TrueWall','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${L.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
 }
 
 // ------------------------------------------------------------- report

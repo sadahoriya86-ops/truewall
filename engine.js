@@ -1,4 +1,4 @@
-/* ScanVerify engine (browser + node). Port of the Python engine.
+/* TrueWall engine (browser + node). Port of the Python engine.
    prepare(V,F,opts) -> {model, pack}; finalize(model, pack, results) -> {model, info, log} */
 (function (root) {
 'use strict';
