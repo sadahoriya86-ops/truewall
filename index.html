@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e4002b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>ScanVerify</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a site tool you trust in bad light, gloves on; no decoration.
+   IDEA: a surveyor's field book clipped to the drawing: plan on top, the next reading below.
+   PICTURE: the live plan itself, the current measurement drawn on it in signal red.
+   COLOUR and TYPE: white, black, signal red, one grey; Archivo wide for numbers.
+   LAYOUT: plan band, task card under it; checklist beside it on wide screens. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--red:#e4002b;--ok:light-dark(#0a7a3d,#3ccf7e);--panel:light-dark(#f4f4f4,#171717);--wall:light-dark(#111,#e8e8e8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);border-radius:6px;font-weight:600;cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);width:100%}
+textarea{min-height:64px}
+header{display:flex;gap:12px;align-items:center;padding:10px max(3vw,12px);border-bottom:3px solid var(--ink);flex-wrap:wrap}
+header h1{font:800 22px/1.05 Archivo,system-ui,sans-serif;font-stretch:112%;margin:0}
+header .proj{color:var(--mut);font-size:14px}
+.bar{flex:1 1 160px;height:10px;background:var(--panel);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);width:0}
+.sync{font-size:13px;color:var(--mut);white-space:nowrap}
+nav{display:flex;gap:6px;padding:8px max(3vw,12px);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border-color:transparent;flex:none;white-space:nowrap}nav button[aria-current=true]{border-color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 118px)}#side{border-left:1px solid var(--line);overflow:auto}#left{display:flex;flex-direction:column;overflow:auto}}
+.fig{position:relative;height:46vh;min-height:280px;border-bottom:1px solid var(--line);touch-action:none;background:var(--bg)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:959px){.fig{position:sticky;top:0;z-index:2;height:36vh;min-height:230px;box-shadow:0 2px 0 var(--ink)}#tab-measure{scroll-margin-top:max(36vh,230px)}body:not([data-tab=measure]):not([data-tab=items]) #fig{display:none}body:not([data-tab=measure]) #side{display:none}}
+body[data-nopack] #fig{display:none}
+.figtools{position:absolute;right:8px;top:8px;display:flex;gap:6px}.figtools button{min-height:40px;padding:0 12px;background:var(--bg)}
+.pickmsg{position:absolute;left:8px;top:8px;background:var(--red);color:#fff;padding:6px 10px;border-radius:6px;font-weight:600;display:none}
+.card{padding:16px max(3vw,14px)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px;background:var(--panel);margin-right:6px}
+.tid{font:800 30px/1 Archivo,system-ui,sans-serif;font-stretch:118%}
+.big{font:800 clamp(30px,8vw,44px)/1 Archivo,system-ui,sans-serif;font-stretch:112%;text-align:right;padding:6px 12px;height:64px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 140px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--line)}.chips button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
+.warn{border-left:4px solid var(--red);background:var(--panel);padding:10px 12px;margin-top:10px;display:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.acts .pri{flex:1 1 160px}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li[aria-current=true]{background:var(--panel)}.list .st{width:12px;height:12px;border-radius:50%;border:2px solid var(--mut);flex:none}
+.list .st.done{background:var(--ok);border-color:var(--ok)}.list .st.skip{background:var(--mut)}.list .st.flag{background:var(--red);border-color:var(--red)}
+.list .tx{flex:1;font-size:14px}.list .v{font-weight:700;white-space:nowrap}
+.filters{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap}.filters select{width:auto}
+.hide{display:none!important}
+.note{font-size:13px;color:var(--mut)}
+.photo img{max-width:160px;border-radius:6px;margin-top:6px;display:block}
+.items li{cursor:default}
+h2{font:800 22px/1.1 Archivo,system-ui,sans-serif;font-stretch:112%;margin:4px 0 8px}
+.empty{padding:28px max(3vw,14px)}
+progress{width:100%;height:14px;accent-color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.cards div{border:2px solid var(--line);border-radius:8px;padding:10px}.cards b{display:block;font:800 24px/1.1 Archivo,system-ui,sans-serif}.cards span{font-size:13px;color:var(--mut)}
+.steps{margin:0;padding-left:20px}.steps li{margin:4px 0}
+pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;border-radius:6px;max-height:200px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>ScanVerify</h1>
+  <span class="proj" id="proj">No project loaded</span>
+  <div class="bar" title="Progress"><i id="prog"></i></div>
+  <span class="sync" id="sync">Saved on this device</span>
+</header>
+<nav>
+  <button data-tab="project" aria-current="true">Projects</button>
+  <button data-tab="measure">Measure</button>
+  <button data-tab="items">Items</button>
+  <button data-tab="finish">Finish</button>
+</nav>
+<main>
+  <section id="left">
+    <div class="fig" id="fig">
+      <svg id="plan" aria-label="Floor plan"></svg>
+      <div class="pickmsg" id="pickmsg">Tap a wall</div>
+      <div class="figtools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="focus">Target</button></div>
+    </div>
+    <div id="tab-project" class="card"></div>
+    <div id="tab-measure" class="card hide"></div>
+    <div id="tab-items" class="card hide"></div>
+    <div id="tab-finish" class="card hide"></div>
+  </section>
+  <aside id="side">
+    <div class="filters"><select id="ftype" aria-label="Filter by type"></select><select id="fstat" aria-label="Filter by status"><option value="">All</option><option value="todo">To do</option><option value="done">Done</option><option value="skip">Skipped</option></select></div>
+    <ul class="list" id="list"></ul>
+  </aside>
+</main>
+<input type="file" id="packfile" accept=".json,application/json,text/plain" class="hide">
+<input type="file" id="objfile" accept=".obj" class="hide">
+<input type="file" id="photofile" accept="image/*" capture="environment" class="hide">
+<script src="engine.js"></script>
+<script src="export.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPES={span:'Room width',thickness:'Wall thickness',opening:'Opening',column:'Column size',column_offset:'Column position',ceiling:'Ceiling height',open_end:'Scan gap'};
+let model=null,pack=null,pid=null,R={},items=[],xceil=[],cur=null,db=null,dl=null,vb=null,bounds=null,pick=null,unitMode='auto',pending=null;
+const W={};
+// ---------- storage
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function packId(p){return (p.project+'-'+p.level+'-'+p.created).replace(/[^A-Za-z0-9_.~:@+-]/g,'-').slice(0,120)}
+let saveT=null,saving=false,dirty=false;
+function persist(){LS.set('sv:'+pid,{R,items,xceil});dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,1200);updProg();}
+async function flush(){if(!db||!pid||saving||!dirty)return;saving=true;dirty=false;setSync('Saving…');
+  try{await db.doc('results/'+pid).set(resultsJson(false));setSync('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}
+  catch(e){dirty=true;setSync(e&&e.code==='invalid_argument'?'Read-only: export instead':'Offline: saved on this device')}
+  saving=false;if(dirty)saveT=setTimeout(flush,3000);}
+function setSync(t){$('#sync').textContent=t}
+function resultsJson(full){return{kind:'scanverify-results',version:1,project:pack.project,level:pack.level,pack_created:pack.created,updated:new Date().toISOString(),
+  results:Object.entries(R).map(([tid,r])=>Object.assign({tid},r)),items,extra_ceilings:xceil,test:Object.values(R).some(r=>r.test)}}
+// ---------- load
+function loadPack(p,fromDb){
+  if(!p||p.kind!=='scanverify-survey-pack'){setSync('Not a survey pack');return}
+  pack=p;pid=packId(p);final=null;delete document.body.dataset.nopack;LS.set('sv:pack:'+pid,p);W.byId={};p.walls.forEach(w=>W.byId[w.id]=w);
+  const s=LS.get('sv:'+pid)||{};R=s.R||{};items=s.items||[];xceil=s.xceil||[];
+  $('#proj').textContent=p.project+' · '+p.level;
+  const xs=[],ys=[];p.walls.forEach(w=>{xs.push(w.a[0],w.b[0]);ys.push(w.a[1],w.b[1])});
+  bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+  $('#ftype').innerHTML='<option value="">All types</option>'+Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  fitView();drawPlan();renderList();
+  cur=(p.targets.find(t=>!R[t.tid])||p.targets[0]).tid;showTarget();renderItems();renderProject();updProg();
+  if(db&&!fromDb)db.doc('projects/'+pid).set(p).catch(()=>{});
+  if(db)db.doc('results/'+pid).get().then(d=>{if(d.exists){const r=d.data();if(!Object.keys(R).length&&r.results){r.results.forEach(x=>{const{tid,...rest}=x;R[tid]=rest});items=r.items||[];xceil=r.extra_ceilings||[];LS.set('sv:'+pid,{R,items,xceil});renderList();showTarget();renderItems();updProg();drawPlan()}}}).catch(()=>{});
+}
+function updProg(){if(!pack)return;const n=pack.targets.length,d=pack.targets.filter(t=>R[t.tid]).length;$('#prog').style.width=(100*d/n)+'%';$('#prog').parentElement.title=d+' of '+n+' done'}
+// ---------- plan
+const svg=$('#plan');
+function fitView(){const[x0,y0,x1,y1]=bounds,m=2;vb=[x0-m,-(y1+m),x1-x0+2*m,y1-y0+2*m];setVB()}
+function setVB(){const r=svg.getBoundingClientRect(),ar=(r.width||1)/(r.height||1);let[x,y,w,h]=vb;if(w/h<ar){const nw=h*ar;x-=(nw-w)/2;w=nw}else{const nh=w/ar;y-=(nh-h)/2;h=nh}vb=[x,y,w,h];svg.setAttribute('viewBox',vb.join(' '));drawHL()}
+function px(){const r=svg.getBoundingClientRect();return vb[2]/(r.width||1)}
+function drawPlan(){if(!pack)return;
+  const L=pack.walls.map(w=>`<line x1="${w.a[0]}" y1="${-w.a[1]}" x2="${w.b[0]}" y2="${-w.b[1]}" class="w" data-id="${esc(w.id)}" stroke="var(--wall)" stroke-width="${w.ret?1.2:2}" vector-effect="non-scaling-stroke"/>`).join('');
+  const H=pack.walls.map(w=>`<line x1="${w.a[0]}" y1="${-w.a[1]}" x2="${w.b[0]}" y2="${-w.b[1]}" data-id="${esc(w.id)}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`).join('');
+  const C=pack.columns.map(c=>`<circle cx="${c.c[0]}" cy="${-c.c[1]}" r="${c.r}" fill="none" stroke="var(--wall)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join('');
+  const done=pack.targets.filter(t=>R[t.tid]&&R[t.tid].status==='done'&&t.p).map(t=>t.q?`<line x1="${t.p[0]}" y1="${-t.p[1]}" x2="${t.q[0]}" y2="${-t.q[1]}" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`:'').join('');
+  svg.innerHTML=`<g id="gd">${done}</g><g>${L}${C}</g><g id="it"></g><g id="hl"></g><g id="hit">${H}</g>`;drawItems();drawHL()}
+function drawItems(){const g=svg.querySelector('#it');if(!g)return;const s=px();
+  g.innerHTML=xceil.map(c=>`<circle cx="${c.xy[0]}" cy="${-c.xy[1]}" r="${5*s}" fill="var(--ok)"/>`).join('')}
+function drawHL(){const g=svg.querySelector('#hl');if(!g||!pack||!cur)return;const t=pack.targets.find(x=>x.tid===cur);if(!t){g.innerHTML='';return}const s=px();let h='';
+  const ws=(t.walls||[]).map(id=>W.byId[id]).filter(Boolean);
+  if(t.type==='open_end'){ws.forEach(w=>h+=seg(w.a,w.b,'var(--red)',4));const sel=(R[t.tid]||{}).resolution;
+    (t.joins||[]).forEach(id=>{const w=W.byId[id];if(w)h+=seg(w.a,w.b,sel&&sel.wall===id?'var(--red)':'#e4002b88',3,'6 4')});
+    if(t.next){const w=W.byId[t.next.wall];if(w)h+=seg(w.a,w.b,'#e4002b88',3,'2 4')}
+    h+=`<circle cx="${t.p[0]}" cy="${-t.p[1]}" r="${9*s}" fill="none" stroke="var(--red)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${t.p[0]}" cy="${-t.p[1]}" r="${3*s}" fill="var(--red)"/>`}
+  else if(t.p&&t.q){ws.forEach(w=>h+=seg(w.a,w.b,'var(--red)',3.5));h+=seg(t.p,t.q,'var(--red)',3);[t.p,t.q].forEach(p=>h+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${5*s}" fill="var(--red)"/>`)}
+  else if(t.xy){h+=`<circle cx="${t.xy[0]}" cy="${-t.xy[1]}" r="${12*s}" fill="none" stroke="var(--red)" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M${t.xy[0]-18*s} ${-t.xy[1]}h${36*s}M${t.xy[0]} ${-t.xy[1]-18*s}v${36*s}" stroke="var(--red)" stroke-width="2" vector-effect="non-scaling-stroke"/>`}
+  g.innerHTML=h}
+function seg(a,b,c,w,d){return`<line x1="${a[0]}" y1="${-a[1]}" x2="${b[0]}" y2="${-b[1]}" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} vector-effect="non-scaling-stroke" stroke-linecap="round"/>`}
+function focusTarget(){const t=pack&&pack.targets.find(x=>x.tid===cur);if(!t)return;const pts=[t.p,t.q,t.xy].filter(Boolean);(t.walls||[]).forEach(id=>{const w=W.byId[id];if(w)pts.push(w.a,w.b)});
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const m=Math.max(3,(Math.max(...xs)-Math.min(...xs))*0.25);vb=[Math.min(...xs)-m,-(Math.max(...ys)+m),Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m];setVB()}
+function zoom(f,cx,cy){const[x,y,w,h]=vb;cx=cx??x+w/2;cy=cy??y+h/2;vb=[cx-(cx-x)*f,cy-(cy-y)*f,w*f,h*f];setVB()}
+// pan / pinch / pick
+const ptrs=new Map();let start=null,moved=false;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);start={vb:vb.slice(),pts:new Map(ptrs)};moved=false});
+svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!start)return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);const r=svg.getBoundingClientRect(),k=start.vb[2]/r.width;
+  if(ptrs.size===1){const[p0]=[...start.pts.values()],p=[...ptrs.values()][0];const dx=p[0]-p0[0],dy=p[1]-p0[1];if(Math.abs(dx)+Math.abs(dy)>6)moved=true;if(moved){vb=[start.vb[0]-dx*k,start.vb[1]-dy*k,start.vb[2],start.vb[3]];svg.setAttribute('viewBox',vb.join(' '))}}
+  else if(ptrs.size===2&&start.pts.size===2){moved=true;const a=[...start.pts.values()],b=[...ptrs.values()];const d0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),d1=Math.hypot(b[0][0]-b[1][0],b[0][1]-b[1][1]);const f=d0/Math.max(d1,1);const mx=(a[0][0]+a[1][0])/2-r.left,my=(a[0][1]+a[1][1])/2-r.top;const cx=start.vb[0]+mx*k,cy=start.vb[1]+my*k;vb=[cx-(cx-start.vb[0])*f,cy-(cy-start.vb[1])*f,start.vb[2]*f,start.vb[3]*f];svg.setAttribute('viewBox',vb.join(' '))}});
+function endPtr(e){const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(was&&!moved&&ptrs.size===0)tap(e);if(ptrs.size===0){start=null;drawHL();drawItems()}else start={vb:vb.slice(),pts:new Map(ptrs)}}
+svg.addEventListener('pointerup',endPtr);svg.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);start=null});
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),k=vb[2]/r.width;zoom(e.deltaY>0?1.15:1/1.15,vb[0]+(e.clientX-r.left)*k,vb[1]+(e.clientY-r.top)*k)},{passive:false});
+function tap(e){if(!pick)return;const r=svg.getBoundingClientRect(),k=vb[2]/r.width;const x=vb[0]+(e.clientX-r.left)*k,y=-(vb[1]+(e.clientY-r.top)*k);
+  if(pick.kind==='point'){const cb=pick.cb;endPick();cb([x,y]);return}
+  let best=null;pack.walls.forEach(w=>{const d=dseg([x,y],w.a,w.b);if(!best||d<best[0])best=[d,w.id]});if(best&&best[0]<14*k){const cb=pick.cb;endPick();cb(best[1])}}
+function dseg(p,a,b){const ab=[b[0]-a[0],b[1]-a[1]],l=ab[0]**2+ab[1]**2||1e-9;let u=((p[0]-a[0])*ab[0]+(p[1]-a[1])*ab[1])/l;u=Math.max(0,Math.min(1,u));return Math.hypot(a[0]+u*ab[0]-p[0],a[1]+u*ab[1]-p[1])}
+function startPick(kind,cb,msg){pick={kind,cb};$('#pickmsg').textContent=msg||(kind==='point'?'Tap the spot on the plan':'Tap a wall');$('#pickmsg').style.display='block';$('#fig').scrollIntoView({block:'nearest'})}
+function endPick(){pick=null;$('#pickmsg').style.display='none'}
+$('#zin').onclick=()=>zoom(1/1.4);$('#zout').onclick=()=>zoom(1.4);$('#fit').onclick=fitView;$('#focus').onclick=focusTarget;
+new ResizeObserver(()=>{if(vb)setVB()}).observe(svg);
+// ---------- list
+function stat(t){const r=R[t.tid];return !r?'':r.status==='skip'?'skip':r.flag?'flag':'done'}
+function renderList(){if(!pack)return;const ft=$('#ftype').value,fs=$('#fstat').value;
+  $('#list').innerHTML=pack.targets.filter(t=>(!ft||t.type===ft)&&(!fs||(fs==='todo'?!R[t.tid]:fs==='done'?R[t.tid]&&R[t.tid].status==='done':R[t.tid]&&R[t.tid].status==='skip'))).map(t=>{const r=R[t.tid]||{};
+    const v=r.value!=null?fmt(r.value):r.resolution?esc(r.resolution.kind):'';
+    return`<li data-t="${esc(t.tid)}" aria-current="${t.tid===cur}"><span class="st ${stat(t)}"></span><span class="tx"><b>${esc(t.tid)}</b> ${esc(TYPES[t.type])} · ${esc((t.walls||[t.id||'']).join(' / '))}</span><span class="v">${v}</span></li>`}).join('')||'<li>Nothing here</li>'}
+$('#list').onclick=e=>{const li=e.target.closest('li[data-t]');if(!li)return;cur=li.dataset.t;switchTab('measure');showTarget();renderList();focusTarget();toCard()};
+$('#ftype').onchange=renderList;$('#fstat').onchange=renderList;
+function fmt(m){return(m*1000).toFixed(0)+' mm'}
+// ---------- target card
+function parseVal(s){if(s==null)return null;s=String(s).trim().replace(',', '.').replace(/[^0-9.\-]/g,'');if(!s)return null;let v=parseFloat(s);if(!isFinite(v))return null;
+  if(unitMode==='mm'||(unitMode==='auto'&&v>=100))v/=1000;return v}
+function showTarget(){const el=$('#tab-measure');if(!pack){el.innerHTML='<div class="empty"><h2>Load a survey pack</h2><p>Open the Projects tab: start a project from a scan, or try the sample.</p></div>';return}
+  const t=pack.targets.find(x=>x.tid===cur);if(!t)return;const r=R[t.tid]||{};const i=pack.targets.indexOf(t);pending=null;
+  let f='';
+  if(['span','thickness','column_offset'].includes(t.type))f=`<label for="v1">Laser reading</label><input id="v1" class="big" inputmode="decimal" autocomplete="off" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm">`;
+  if(t.type==='column')f=`<div class="chips" id="cm"><button data-m="dia" aria-pressed="${r.mode!=='circ'}">Diameter</button><button data-m="circ" aria-pressed="${r.mode==='circ'}">Circumference</button></div><label for="v1">Reading</label><input id="v1" class="big" inputmode="decimal" autocomplete="off" value="${r.raw!=null?(r.raw*1000).toFixed(0):''}" placeholder="mm">`;
+  if(t.type==='opening')f=`<div class="row"><div><label for="v1">Clear width</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm"></div><div><label for="v2">Head height</label><input id="v2" class="big" inputmode="decimal" value="${r.value2!=null?(r.value2*1000).toFixed(0):''}" placeholder="mm"></div></div>`;
+  if(t.type==='ceiling')f=`<label for="v1">Floor to ceiling</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm">`;
+  if(t.type==='open_end'){const res=r.resolution||{};const ch=[];(t.joins||[]).forEach(w=>ch.push([`joins:${w}`,`Turns the corner into ${w}`]));
+    if(t.next){ch.push(['glazing',`Window or glass to ${t.next.wall} (${(t.next.gap*1000).toFixed(0)} mm gap)`]);ch.push(['doorway',`Doorway to ${t.next.wall}`]);ch.push(['continues',`Solid wall continues to ${t.next.wall}`])}
+    ch.push(['ends','Wall really ends here']);const key=res.kind==='joins'?'joins:'+res.wall:res.kind;
+    f=`<div class="chips" id="oe">${ch.map(([k,l])=>`<button data-k="${esc(k)}" aria-pressed="${k===key}">${esc(l)}</button>`).join('')}</div>
+    <div id="gl" class="row ${res.kind==='glazing'?'':'hide'}"><div><label for="g1">Sill height (mm)</label><input id="g1" inputmode="decimal" value="${res.sill!=null?(res.sill*1000).toFixed(0):''}"></div><div><label for="g2">Head height (mm)</label><input id="g2" inputmode="decimal" value="${res.head!=null?(res.head*1000).toFixed(0):''}"></div></div>
+    <div id="dw" class="${res.kind==='doorway'?'':'hide'}"><label for="d1">Doorway width (mm)</label><input id="d1" inputmode="decimal" value="${res.width!=null?(res.width*1000).toFixed(0):''}"></div>`}
+  el.innerHTML=`<div><span class="tag">${esc(TYPES[t.type])}</span><span class="tag">${i+1} of ${pack.targets.length}</span>${r.status?`<span class="tag">${r.status==='skip'?'Skipped':'Done'}</span>`:''}</div>
+   <div class="tid" style="margin:8px 0 6px">${esc(t.tid)}</div><p style="margin:0 0 6px">${esc(t.text)}</p>${f}
+   <div class="warn" id="warn"></div>
+   <label for="nt">Note</label><textarea id="nt" placeholder="Anything odd here">${esc(r.note||'')}</textarea>
+   <div class="photo"><button class="ghost" id="ph">${r.photo?'Replace photo':'Add photo'}</button><span id="phv"></span></div>
+   <div class="acts"><button class="ghost" id="prev">Back</button><button class="ghost" id="skip">Skip</button><button class="pri" id="save">Save &amp; next</button></div>
+   <p class="note">Testing without a laser? Type any number in mm and press Save. Laser in keyboard mode? Readings land in the box and Enter saves. Values under 100 are read as metres, 100 and over as millimetres.</p>`;
+  const v1=$('#v1');if(v1){v1.focus({preventScroll:true});v1.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v2=$('#v2');if(v2&&!v2.value&&document.activeElement===v1)v2.focus();else save()}})}
+  const v2=$('#v2');if(v2)v2.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}});
+  if($('#cm'))$('#cm').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cm').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+  if($('#oe'))$('#oe').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#oe').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const k=b.dataset.k;$('#gl').classList.toggle('hide',k!=='glazing');$('#dw').classList.toggle('hide',k!=='doorway');
+    R[t.tid]=Object.assign({},R[t.tid],{resolution:k.startsWith('joins:')?{kind:'joins',wall:k.slice(6)}:{kind:k}});drawHL()};
+  if(r.photo&&!db){const u=LS.get('sv:photo:'+pid+'__'+t.tid);if(u){const im=new Image();im.src=String(u);im.alt='Site photo';setTimeout(()=>{if(cur===t.tid)$('#phv').replaceChildren(im)})}}
+  if(r.photo&&db)db.doc('photos/'+pid+'__'+t.tid).get().then(d=>{if(d.exists&&cur===t.tid){const im=new Image();im.src=String(d.data().img||'');im.alt='Site photo';$('#phv').replaceChildren(im)}}).catch(()=>{});
+  $('#ph').onclick=()=>{$('#photofile').dataset.t=t.tid;$('#photofile').click()};
+  $('#prev').onclick=()=>{if(i>0){cur=pack.targets[i-1].tid;showTarget();renderList();focusTarget()}};
+  $('#skip').onclick=()=>{R[t.tid]={status:'skip',note:$('#nt').value};persist();next(i)};
+  $('#save').onclick=save;drawHL();
+  function save(){const note=$('#nt').value;let rec={status:'done',note,photo:!!r.photo};
+    if(t.type==='open_end'){const sel=$('#oe button[aria-pressed=true]');if(!sel){warn('Pick what is really there first.');return}
+      const k=sel.dataset.k;rec.resolution=k.startsWith('joins:')?{kind:'joins',wall:k.slice(6)}:{kind:k};
+      if(k==='glazing'){rec.resolution.sill=parseVal($('#g1').value);rec.resolution.head=parseVal($('#g2').value)}
+      if(k==='doorway')rec.resolution.width=parseVal($('#d1').value)}
+    else{let v=parseVal($('#v1').value);if(v==null||v<=0){warn('Enter the reading first.');return}
+      if(t.type==='column'){const circ=$('#cm button[aria-pressed=true]').dataset.m==='circ';rec.mode=circ?'circ':'dia';rec.raw=v;v=circ?v/Math.PI:v}
+      rec.value=+v.toFixed(4);if($('#v2'))rec.value2=parseVal($('#v2').value);
+      const diff=v-t.scan,tol=Math.max(0.05,0.015*t.scan);
+      if(Math.abs(diff)>tol&&pending!==t.tid+':'+v){pending=t.tid+':'+v;warn(`This is ${(diff*1000).toFixed(0)} mm off the scan (${fmt(t.scan)}). Check you measured to the marked walls, then press Save again to keep it.`);return}
+      if(Math.abs(diff)>tol)rec.flag='kept despite scan difference'}
+    R[t.tid]=rec;persist();drawPlan();next(i)}
+  function warn(m){const w=$('#warn');w.textContent=m;w.style.display='block'}}
+function toCard(){if(innerWidth<960)$('#tab-measure').scrollIntoView({block:'start'})}
+function next(i){const n=pack.targets.slice(i+1).find(t=>!R[t.tid])||pack.targets.find(t=>!R[t.tid]);if(n){cur=n.tid;showTarget();renderList();focusTarget();toCard()}else{showTarget();renderList();setSync('All targets done')}}
+$('#photofile').onchange=async e=>{const f=e.target.files[0],tid=e.target.dataset.t;e.target.value='';if(!f||!tid)return;
+  try{const bmp=await createImageBitmap(f);const k=Math.min(1,800/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=bmp.width*k;c.height=bmp.height*k;c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',0.62);
+    R[tid]=Object.assign({},R[tid],{photo:true});persist();if(db)await db.doc('photos/'+pid+'__'+tid).set({tid,img:url,at:new Date().toISOString()});else LS.set('sv:photo:'+pid+'__'+tid,url);
+    const im=new Image();im.src=url;im.alt='Site photo';if(cur===tid)$('#phv').replaceChildren(im)}catch(err){setSync('Photo not saved')}};
+// ---------- items
+const IT={pipe:'Pipe (horizontal)',duct:'Duct (horizontal)',beam:'Beam',riser:'Riser / vertical pipe',equipment:'Equipment / box'};
+function renderItems(){const el=$('#tab-items');if(!pack){el.innerHTML='<p>Load a survey pack first.</p>';return}
+  el.innerHTML=`<h2>Add services and structure</h2><p class="note">Everything is located from walls you tap on the plan, so it lands exactly in the model.</p>
+  <label for="ity">Type</label><select id="ity">${Object.entries(IT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><div id="itf"></div>
+  <div class="acts"><button class="pri" id="itadd">Add item</button></div><div class="warn" id="itw"></div>
+  <h2 style="margin-top:22px">Ceiling heights anywhere</h2><div class="row"><div><label for="xh">Floor to ceiling (mm)</label><input id="xh" inputmode="decimal"></div><button id="xadd" style="flex:0 0 auto">Tap spot &amp; add</button></div>
+  <h2 style="margin-top:22px">Added (${items.length+xceil.length})</h2><ul class="list items">${items.map((it,k)=>`<li><span class="tx"><b>${esc(IT[it.type])}</b> ${esc(it.label||'')} · ${esc([it.ref_wall,it.end_wall,it.wall_a,it.wall_b].filter(Boolean).join(' / '))}</span><button class="ghost" data-del="${k}">Remove</button></li>`).join('')}${xceil.map((c,k)=>`<li><span class="tx"><b>Ceiling</b> ${fmt(c.h)}</span><button class="ghost" data-delc="${k}">Remove</button></li>`).join('')}</ul>`;
+  const fld=()=>{const ty=$('#ity').value,run=['pipe','duct','beam'].includes(ty);
+    const wp=(id,l)=>`<label for="${id}">${l}</label><div class="row"><input id="${id}" placeholder="W000"><button class="ghost" data-pick="${id}" style="flex:0 0 auto">Tap on plan</button></div>`;
+    const n=(id,l)=>`<div><label for="${id}">${l}</label><input id="${id}" inputmode="decimal" placeholder="mm"></div>`;
+    $('#itf').innerHTML=`<label for="il">Label</label><input id="il" placeholder="e.g. Sprinkler main">`+(run?wp('rw','Runs parallel to wall')+`<div class="row">${n('io','Wall face to centre (beam: to centre of beam)')}</div>`+wp('ew','Measured along from wall')+`<div class="row">${n('is','Start: distance from that wall')}${n('ie','End: distance from that wall')}</div><div class="row">${n('iz',ty==='beam'?'Floor to underside':'Floor to centreline')}${ty==='beam'?'':n('id','Diameter (blank if rectangular)')}${n('iw','Width')}${n('ih','Height / depth')}</div>`
+      :wp('wa','Wall A')+wp('wb','Wall B')+`<div class="row">${n('da',ty==='riser'?'Wall A face to pipe centre':'Wall A face to nearest corner')}${n('db',ty==='riser'?'Wall B face to pipe centre':'Wall B face to nearest corner')}</div><div class="row">${n('z0','Bottom above floor')}${n('z1','Top above floor')}${ty==='riser'?n('id','Diameter'):n('iw','Width (along wall B)')+n('idp','Depth (from wall A)')}</div>`)+`<label for="im">Material / notes</label><input id="im">`;
+    $('#itf').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>startPick('wall',id=>{$('#'+b.dataset.pick).value=id},'Tap the wall'))};
+  $('#ity').onchange=fld;fld();
+  $('#itadd').onclick=()=>{const ty=$('#ity').value,g=id=>{const e=$('#'+id);return e?e.value.trim():''},v=id=>parseVal(g(id));const it={id:'I'+Date.now().toString(36),type:ty,label:g('il'),material:g('im')};
+    const bad=[];const wid=id=>{const x=g(id).toUpperCase();if(!W.byId[x])bad.push(id);return x};
+    if(['pipe','duct','beam'].includes(ty)){Object.assign(it,{ref_wall:wid('rw'),end_wall:wid('ew'),offset:v('io'),start:v('is'),end:v('ie'),z:v('iz'),dia:ty==='beam'?null:v('id'),w:v('iw'),h:v('ih')})}
+    else Object.assign(it,{wall_a:wid('wa'),wall_b:wid('wb'),dist_a:v('da'),dist_b:v('db'),z_bottom:v('z0')??0,z_top:v('z1'),dia:v('id'),w:v('iw'),d:v('idp')});
+    const need=['offset','start','end','z','dist_a','dist_b','z_top'].filter(k=>k in it&&it[k]==null);
+    if(bad.length||need.length){const w=$('#itw');w.textContent='Fill in: '+[...bad.map(()=>'wall IDs'),...need].join(', ');w.style.display='block';return}
+    items.push(it);persist();renderItems()};
+  $('#xadd').onclick=()=>{const h=parseVal($('#xh').value);if(!h)return;startPick('point',xy=>{xceil.push({xy,h});persist();renderItems();drawItems()})};
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);persist();renderItems()});
+  el.querySelectorAll('[data-delc]').forEach(b=>b.onclick=()=>{xceil.splice(+b.dataset.delc,1);persist();renderItems();drawItems()})}
+// ---------- project
+function renderProject(){const el=$('#tab-project');
+  el.innerHTML=`<h2>Projects</h2>${pack?`<p>Open: <b>${esc(pack.project)}</b> · ${esc(pack.level)}</p><div class="acts"><button class="pri" id="gomeasure">Continue measuring</button></div>`:''}
+  <div id="plist"></div>
+  <h2 style="margin-top:24px">New project from a scan</h2>
+  <ol class="steps"><li>In Matterport, buy the space's MatterPak and download it.</li><li>Unzip it and find the <b>.obj</b> file (the big 3D file).</li><li>Choose it here. Easiest on a computer. Then use <b>Save project file</b> below to move it to your phone.</li></ol>
+  <div class="row"><div><label for="npn">Project name</label><input id="npn" placeholder="e.g. 275 Main St"></div><div><label for="npl">Level</label><input id="npl" value="Level 1"></div></div>
+  <div class="acts"><button class="pri" id="npgo">Choose .obj and build</button><button class="ghost" id="ldsample">Try the sample project</button></div>
+  <div id="npprog" class="hide"><p id="npmsg" style="margin:12px 0 6px">Starting…</p><progress id="npbar" max="1" value="0"></progress></div><p class="note" id="npnote"></p>
+  <h2 style="margin-top:24px">Settings</h2>
+  <label for="um">Laser units</label><select id="um"><option value="auto">Auto (under 100 = metres)</option><option value="mm">Always millimetres</option><option value="m">Always metres</option></select>
+  <h2 style="margin-top:24px">Move a project between devices</h2><p class="note">Projects are saved in this browser. To carry one from your computer to your phone (or back), save the project file and open it on the other device. It includes the plan, the checklist and every reading so far.</p>
+  <div class="acts">${pack?'<button id="svproj">Save project file</button>':''}<button class="ghost" id="ldpack">Open a project file</button></div><p class="note" id="fmsg2"></p>`;
+  if($('#svproj'))$('#svproj').onclick=async()=>{const m=await getModel();const data=JSON.stringify({kind:'scanverify-project',version:1,pack,model:m,state:{R,items,xceil}});const old=document.getElementById('fmsg');await save(fname('project.scanverify.json'),data);$('#fmsg2').textContent='Saved. Send this file to the other device (email, Drive, AirDrop) and open it there.'};
+  if($('#gomeasure'))$('#gomeasure').onclick=()=>switchTab('measure');
+  $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode)};
+  $('#ldpack').onclick=()=>$('#packfile').click();
+  $('#ldsample').onclick=async()=>{await loadSample();switchTab('measure')};
+  $('#npgo').onclick=()=>{if(!$('#npn').value.trim()){$('#npnote').textContent='Give the project a name first.';$('#npn').focus();return}$('#objfile').click()};
+  listPacks()}
+async function listPacks(){const el=$('#plist');if(!el)return;const seen=new Map();
+  try{if(db){const q=await db.collection('projects').get();q.docs.forEach(d=>{const v=d.data();if(v&&v.kind==='scanverify-survey-pack')seen.set(d.id,v.project+' · '+v.level)})}}catch(e){}
+  for(const k of LS.keys()){if(k.startsWith('sv:pack:')){const v=LS.get(k);if(v&&!seen.has(k.slice(8)))seen.set(k.slice(8),v.project+' · '+v.level)}}
+  if(!seen.size){el.innerHTML='<p class="note">No projects yet. Start one from a scan, or try the sample.</p>';return}
+  el.innerHTML='<label>Your projects</label>'+[...seen].map(([id,l])=>`<button class="ghost" data-p="${esc(id)}" style="margin:0 6px 6px 0">${esc(l)}</button>`).join('');
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{const id=b.dataset.p;let p=LS.get('sv:pack:'+id);
+    if(!p&&db){try{const d=await db.doc('projects/'+id).get();if(d.exists)p=d.data()}catch(e){}}
+    if(p){loadPack(p,true);LS.set('sv:last',id);switchTab('measure')}})}
+LS.keys=()=>{try{return Object.keys(localStorage)}catch(e){return[]}};
+const tick=()=>new Promise(r=>setTimeout(r,30));
+$('#objfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const name=$('#npn').value.trim()||f.name.replace(/\.obj$/i,''),level=$('#npl').value.trim()||'Level 1';
+  const show=(m,v)=>{$('#npprog').classList.remove('hide');$('#npmsg').textContent=m;$('#npbar').value=v};
+  try{show(`Reading ${f.name} (${(f.size/1e6).toFixed(0)} MB)…`,0.02);await tick();const txt=await f.text();show('Reading the 3D mesh…',0.05);await tick();
+    const {V,F}=SVEngine.parseOBJ(txt);if(!F.length)throw new Error('No mesh faces found in that file');
+    const r=await SVEngine.prepare(V,F,{name,level},async(m,p)=>{show(m+'…',p);await tick()});
+    show(`Done: ${r.stats.walls} walls, ${r.stats.openings} openings, ${r.stats.columns} columns, ${r.stats.targets} things to measure.`,1);
+    await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));
+    $('#npnote').textContent='Project saved. Open the Measure tab on site.';setTimeout(()=>switchTab('measure'),1200)}
+  catch(err){show('Could not build the project: '+(err&&err.message||err),0);$('#npbar').value=0}};
+async function saveProject(p,m){const id=packId(p);LS.set('sv:pack:'+id,p);LS.set('sv:model:'+id,m);model=m;
+  if(db){try{await db.doc('projects/'+id).set(p);await db.doc('models/'+id).set(m)}catch(e){setSync('Saved on this device only')}}}
+async function getModel(){if(model&&model._pid===pid)return model;let m=LS.get('sv:model:'+pid);
+  if(!m&&db){try{const d=await db.doc('models/'+pid).get();if(d.exists)m=d.data()}catch(e){}}
+  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json')).json()}catch(e){}}
+  if(m){model=m;model._pid=pid}return m}
+$('#packfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
+  if(j.kind==='scanverify-project'){const id=packId(j.pack);if(j.model)LS.set('sv:model:'+id,j.model);const cur0=LS.get('sv:'+id);if(j.state&&(!cur0||Object.keys(j.state.R||{}).length>=Object.keys(cur0.R||{}).length))LS.set('sv:'+id,j.state);model=null;loadPack(j.pack,false);LS.set('sv:last',id)}
+  else{loadPack(j,false);LS.set('sv:last',packId(j))}switchTab('measure')}catch(err){setSync('Could not read that file')}};
+// ---------- finish
+let final=null;
+function renderFinish(){const el=$('#tab-finish');if(!pack){el.innerHTML='<h2>Finish</h2><p>Open a project first.</p>';return}
+  const n=pack.targets.length,d=pack.targets.filter(t=>R[t.tid]&&R[t.tid].status==='done').length,sk=pack.targets.filter(t=>R[t.tid]&&R[t.tid].status==='skip').length;
+  el.innerHTML=`<h2>Finish: build the verified model</h2><p><b>${d}</b> of ${n} measured · ${sk} skipped · ${items.length} items · ${xceil.length} extra ceilings</p>
+  <p class="note">You can build at any time; unmeasured parts keep their scan position, corrected by the overall scale your readings show.</p>
+  <div class="acts"><button class="pri" id="fbuild">Build final model</button>${pack.sample?'<button class="ghost" id="ffill">Fill the rest with test readings</button>':''}<button class="ghost" id="fscan">Scan-only plan (DXF)</button></div>
+  <p class="note" id="fmsg"></p><div id="fout"></div>`;
+  $('#fbuild').onclick=buildFinal;$('#fscan').onclick=async()=>{const m=await getModel();if(!m){$('#fmsg').textContent='The scan model for this project is not available on this device.';return}
+    save(fname('scan_only_plan.dxf'),SVExport.dxf(m,null,null,`${pack.project} - ${pack.level} - SCAN ONLY (NOT FIELD-VERIFIED) - METRES`))};
+  if($('#ffill'))$('#ffill').onclick=()=>{fillTest();renderFinish();$('#fmsg').textContent='Test readings added to everything not yet measured. They are made up from the scan with small errors, so the report will be marked TEST.'};
+  if(final)showFinal()}
+function fname(s){return (pack.project+'_'+pack.level).replace(/[^A-Za-z0-9]+/g,'_')+'_'+s}
+async function save(filename,data){const msg=$('#fmsg')||{};if(!dl){try{const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg.textContent='Saved '+filename}catch(e){msg.textContent='Could not save '+filename}return}
+  try{await dl.save({filename,data});msg.textContent='Saved '+filename}catch(e){msg.textContent='Not saved: '+filename}}
+async function buildFinal(){const msg=$('#fmsg');msg.textContent='Building…';await tick();const m=await getModel();
+  if(!m){msg.textContent='The scan model for this project is not on this device or in the project store. Build the project again from its .obj.';return}
+  try{const res=resultsJson(true);const out=SVEngine.finalize(JSON.parse(JSON.stringify(m)),pack,res);out.test=!!res.test;final=out;msg.textContent='';showFinal()}catch(e){msg.textContent='Build failed: '+(e&&e.message||e)}}
+function showFinal(){const o=final,s=SVExport.summary(o.log,o.info),f1=v=>v.toFixed(1);const flags=o.log.filter(r=>r.flag);
+  $('#fout').innerHTML=`${o.test?'<p class="warn" style="display:block">TEST RUN: some readings were made up by the test button.</p>':''}
+  <div class="cards"><div><b>${f1(s.before)} mm</b><span>Raw scan vs your laser (${s.n} checks)</span></div><div><b>${f1(s.cv_before)} → ${f1(s.cv_after)} mm</b><span>Accuracy on dimensions left out of the fit</span></div><div><b>${((s.scale-1)*100).toFixed(2)}%</b><span>Scan scale correction</span></div><div><b>${s.flags}</b><span>Readings rejected</span></div></div>
+  ${flags.length?`<label>Re-measure these</label><ul class="list">${flags.map(r=>`<li data-t="${esc(r.tid)}"><span class="st flag"></span><span class="tx"><b>${esc(r.tid)}</b> ${esc(r.flag)}</span></li>`).join('')}</ul>`:''}
+  <h2 style="margin-top:16px">Download</h2><div class="acts"><button class="pri" data-f="dxf">AutoCAD plan (.dxf)</button><button class="pri" data-f="ifc">Revit model (.ifc)</button><button data-f="html">Accuracy report</button><button class="ghost" data-f="json">Field results</button></div>`;
+  $('#fout').querySelectorAll('li[data-t]').forEach(li=>li.onclick=()=>{cur=li.dataset.t;switchTab('measure');showTarget();renderList();focusTarget();toCard()});
+  $('#fout').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const k=b.dataset.f,T=`${pack.project} - ${pack.level} - FIELD-VERIFIED AS-BUILT - METRES${o.test?' (TEST DATA)':''}`;
+    if(k==='dxf')save(fname('asbuilt_plan.dxf'),SVExport.dxf(o.model,pack,o.log,T));
+    if(k==='ifc')save(fname('asbuilt_model.ifc'),SVExport.ifc(o.model,pack.project));
+    if(k==='html')save(fname('accuracy_report.html'),SVExport.report(o.model,o.log,o.info,pack.project,o.test?'TEST RUN: some readings were generated by the test button, not measured on site.':''));
+    if(k==='json')save(fname('field_results.json'),JSON.stringify(resultsJson(true),null,1))})}
+function fillTest(){let s=1;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647},gn=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
+  for(const t of pack.targets){if(R[t.tid])continue;const r={status:'done',note:'',test:true};
+    if(['span','thickness','column','column_offset','ceiling'].includes(t.type))r.value=+(t.scan*0.994+gn()*0.008).toFixed(4);
+    else if(t.type==='opening'){r.value=+(t.scan*0.994).toFixed(4);r.value2=t.scan_head}
+    else if(t.type==='open_end')r.resolution=t.joins&&t.joins.length?{kind:'joins',wall:t.joins[0]}:t.next&&t.next.gap<3?{kind:'glazing',sill:0.9,head:2.4}:t.next?{kind:'continues'}:{kind:'ends'};
+    R[t.tid]=r}
+  testFlag=true;persist();drawPlan();renderList()}
+let testFlag=false;
+function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===n));['measure','items','project','finish'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==n));if(n==='project')renderProject();if(n==='items')renderItems();if(n==='finish')renderFinish()}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)switchTab(b.dataset.tab)};
+async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
+// ---------- boot
+document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'auto';showTarget();renderProject();renderItems();renderFinish();
+const last=LS.get('sv:last');if(last&&LS.get('sv:pack:'+last))loadPack(LS.get('sv:pack:'+last),true);
+(async()=>{const C=typeof claude!=='undefined'&&claude&&claude.use?claude:null;
+  if(C){try{dl=await C.use('downloads')}catch(e){}try{db=await C.use('db')}catch(e){db=null}}
+  if(!db){setSync('Saved on this device');renderProject();return}setSync('Connected');
+  try{const ids=(await db.collection('projects').get()).docs;
+    if(!pack&&last){const want=ids.find(d=>d.id===last);if(want)loadPack(want.data(),true)}
+    else if(pack&&!ids.find(d=>d.id===pid))db.doc('projects/'+pid).set(pack).catch(()=>{})
+  }catch(e){setSync('Offline: saved on this device')}
+  renderProject();window.addEventListener('online',flush)})();
+}
+</script>
+</body>
+</html>
