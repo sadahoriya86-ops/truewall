@@ -100,8 +100,9 @@ pre{white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;bor
 <input type="file" id="packfile" accept=".json,application/json,text/plain" class="hide">
 <input type="file" id="objfile" accept=".obj" class="hide">
 <input type="file" id="photofile" accept="image/*" capture="environment" class="hide">
-<script src="engine.js?v=1796170863"></script>
-<script src="export.js?v=1796170863"></script>
+<script src="engine.js?v=1796171755"></script>
+<script src="export.js?v=1796171755"></script>
+<script src="ar.js?v=1796171755"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -281,9 +282,13 @@ function renderItems(){const el=$('#tab-items');if(!pack){el.innerHTML='<p>Load 
 function renderProject(){const el=$('#tab-project');
   el.innerHTML=`<h2>Projects</h2>${pack?`<p>Open: <b>${esc(pack.project)}</b> · ${esc(pack.level)}</p><div class="acts"><button class="pri" id="gomeasure">Continue measuring</button></div>`:''}
   <div id="plist"></div>
-  <h2 style="margin-top:24px">New project from a scan</h2>
-  <ol class="steps"><li>In Matterport, buy the space's MatterPak and download it.</li><li>Unzip it and find the <b>.obj</b> file (the big 3D file).</li><li>Choose it here. Easiest on a computer. Then use <b>Save project file</b> below to move it to your phone.</li></ol>
-  <div class="row"><div><label for="npn">Project name</label><input id="npn" placeholder="e.g. 275 Main St"></div><div><label for="npl">Level</label><input id="npl" value="Level 1"></div></div>
+  <h2 style="margin-top:24px">New project</h2>
+  <div class="row"><div><label for="npn">Project name</label><input id="npn" placeholder="e.g. 275 Main St, Unit 4"></div><div><label for="npl">Level</label><input id="npl" value="Level 1"></div></div>
+  <h2 style="margin-top:18px;font-size:19px">Scan with this phone</h2>
+  <p class="note">Android phone with Chrome: walk each room and tap the corners where the walls meet the floor, mark the doors, enter the ceiling height. The app builds the walls, then the Measure tab tightens them with your laser.</p>
+  <div class="acts"><button class="pri" id="arscan">Start AR room scan</button></div><p class="note" id="arnote"></p>
+  <h2 style="margin-top:18px;font-size:19px">Or import a 3D scan (.obj)</h2>
+  <ol class="steps"><li><b>iPhone / iPad Pro with LiDAR:</b> scan with a free app such as 3D Scanner App or Scaniverse, export <b>OBJ</b>, then choose it here.</li><li><b>Matterport:</b> buy the space's MatterPak, unzip it, choose the <b>.obj</b> file.</li><li>Big scans process best on a computer; then use <b>Save project file</b> below to move it to your phone.</li></ol>
   <div class="acts"><button class="pri" id="npgo">Choose .obj and build</button><button class="ghost" id="ldsample">Try the sample project</button></div>
   <div id="npprog" class="hide"><p id="npmsg" style="margin:12px 0 6px">Starting…</p><progress id="npbar" max="1" value="0"></progress></div><p class="note" id="npnote"></p>
   <h2 style="margin-top:24px">Settings</h2>
@@ -295,6 +300,10 @@ function renderProject(){const el=$('#tab-project');
   $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode);showTarget();renderItems()};
   $('#ldpack').onclick=()=>$('#packfile').click();
   $('#ldsample').onclick=async()=>{await loadSample();switchTab('measure')};
+  $('#arscan').onclick=async()=>{const name=$('#npn').value.trim();if(!name){$('#arnote').textContent='Give the project a name first.';$('#npn').focus();return}
+    if(typeof SVAR==='undefined'||!(await SVAR.supported())){$('#arnote').innerHTML='This phone or browser can\'t do AR scanning. It needs <b>Chrome on an Android phone</b> with ARCore. On iPhone, Apple blocks AR in websites: scan with 3D Scanner App or Scaniverse and import the OBJ below.';return}
+    try{await SVAR.start({parse:parseVal,fmt,onDone:async rooms=>{const r=SVEngine.fromRooms(rooms,{name,level:$('#npl')?$('#npl').value.trim()||'Level 1':'Level 1'});r.model.ar_rooms=rooms;await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));switchTab('measure');setSync(`Scanned ${rooms.length} room(s): ${r.stats.walls} walls, ${r.stats.openings} doors, ${r.stats.targets} checks`)},onCancel:()=>{const n=$('#arnote');if(n)n.textContent='Scan cancelled. Nothing was saved.'}})}
+    catch(e){$('#arnote').textContent=e.message||String(e)}};
   $('#npgo').onclick=()=>{if(!$('#npn').value.trim()){$('#npnote').textContent='Give the project a name first.';$('#npn').focus();return}$('#objfile').click()};
   listPacks()}
 async function listPacks(){const el=$('#plist');if(!el)return;const seen=new Map();
@@ -310,7 +319,7 @@ const tick=()=>new Promise(r=>setTimeout(r,30));
 $('#objfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const name=$('#npn').value.trim()||f.name.replace(/\.obj$/i,''),level=$('#npl').value.trim()||'Level 1';
   const show=(m,v)=>{$('#npprog').classList.remove('hide');$('#npmsg').textContent=m;$('#npbar').value=v};
   try{show(`Reading ${f.name} (${(f.size/1e6).toFixed(0)} MB)…`,0.02);await tick();const txt=await f.text();show('Reading the 3D mesh…',0.05);await tick();
-    const {V,F}=SVEngine.parseOBJ(txt);if(!F.length)throw new Error('No mesh faces found in that file');
+    const m0=SVEngine.parseOBJ(txt);if(!m0.F.length)throw new Error('No mesh faces found in that file');const F=m0.F,orr=SVEngine.orientMesh(m0.V,F),V=orr.V;show(`Mesh read: ${(F.length/3/1000).toFixed(0)}k faces, up axis ${orr.upAxis.toUpperCase()}${orr.scale!==1?', converted from '+(orr.scale===0.01?'cm':'mm'):''}`,0.08);await tick();
     const r=await SVEngine.prepare(V,F,{name,level},async(m,p)=>{show(m+'…',p);await tick()});
     show(`Done: ${r.stats.walls} walls, ${r.stats.openings} openings, ${r.stats.columns} columns, ${r.stats.targets} things to measure.`,1);
     await saveProject(r.pack,r.model);loadPack(r.pack,true);LS.set('sv:last',packId(r.pack));
@@ -320,7 +329,7 @@ async function saveProject(p,m){const id=packId(p);LS.set('sv:pack:'+id,p);LS.se
   if(db){try{await db.doc('projects/'+id).set(p);await db.doc('models/'+id).set(m)}catch(e){setSync('Saved on this device only')}}}
 async function getModel(){if(model&&model._pid===pid)return model;let m=LS.get('sv:model:'+pid);
   if(!m&&db){try{const d=await db.doc('models/'+pid).get();if(d.exists)m=d.data()}catch(e){}}
-  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796170863')).json()}catch(e){}}
+  if(!m&&pack.sample){try{m=await (await fetch('sample_model.json?v=1796171755')).json()}catch(e){}}
   if(m){model=m;model._pid=pid}return m}
 $('#packfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
   if(j.kind==='scanverify-project'){const id=packId(j.pack);if(j.model)LS.set('sv:model:'+id,j.model);const cur0=LS.get('sv:'+id);if(j.state&&(!cur0||Object.keys(j.state.R||{}).length>=Object.keys(cur0.R||{}).length))LS.set('sv:'+id,j.state);model=null;loadPack(j.pack,false);LS.set('sv:last',id)}
@@ -377,7 +386,7 @@ function fillTest(){let s=1;const rnd=()=>{s=(s*16807)%2147483647;return s/21474
 let testFlag=false;
 function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===n));['measure','items','project','finish'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==n));if(n==='project')renderProject();if(n==='items')renderItems();if(n==='finish')renderFinish()}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)switchTab(b.dataset.tab)};
-async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796170863')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
+async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json?v=1796171755')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
 // ---------- boot
 document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'ftin';showTarget();renderProject();renderItems();renderFinish();
 const last=LS.get('sv:last');if(last&&LS.get('sv:pack:'+last))loadPack(LS.get('sv:pack:'+last),true);

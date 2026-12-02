@@ -40,6 +40,30 @@ function parseOBJ(text) {
   }
   return { V: Float64Array.from(V), F: Int32Array.from(F) };
 }
+// Phone scanner apps export Y-up and sometimes cm/mm. Rotate to Z-up metres.
+function orientMesh(V, F, up = 'auto') {
+  const nf = F.length / 3, acc = [0, 0, 0];
+  for (let f = 0; f < nf; f++) { const a = F[3 * f] * 3, b = F[3 * f + 1] * 3, c = F[3 * f + 2] * 3;
+    const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], L = Math.hypot(n[0], n[1], n[2]); if (!(L > 0)) continue;
+    for (let k = 0; k < 3; k++) if (Math.abs(n[k] / L) > 0.95) acc[k] += L / 2; }
+  let ax = up === 'y' ? 1 : up === 'z' ? 2 : up === 'x' ? 0 : acc.indexOf(Math.max(...acc));
+  const n = V.length / 3, out = new Float64Array(V.length);
+  // map chosen axis to Z, keep right-handed: x->(1,2,0) cyclic so (a+1,a+2,a) becomes (x,y,z)
+  const i1 = (ax + 1) % 3, i2 = (ax + 2) % 3;
+  for (let i = 0; i < n; i++) { out[3 * i] = V[3 * i + i1]; out[3 * i + 1] = V[3 * i + i2]; out[3 * i + 2] = V[3 * i + ax]; }
+  // flip if floors face down: the lowest big horizontal surfaces should have +Z normals
+  let zmin = Infinity, zmax = -Infinity; for (let i = 0; i < n; i++) { const z = out[3 * i + 2]; if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
+  let low = 0; const span = zmax - zmin || 1;
+  for (let f = 0; f < nf; f++) { const a = F[3 * f] * 3, b = F[3 * f + 1] * 3, c = F[3 * f + 2] * 3;
+    const ux = out[b] - out[a], uy = out[b + 1] - out[a + 1], vx = out[c] - out[a], vy = out[c + 1] - out[a + 1], nz = ux * vy - uy * vx;
+    const zc = (out[a + 2] + out[b + 2] + out[c + 2]) / 3; if ((zc - zmin) / span < 0.25) low += nz; }
+  if (low < 0) for (let i = 0; i < n; i++) { out[3 * i + 2] = -out[3 * i + 2]; out[3 * i + 1] = -out[3 * i + 1]; }
+  // units: a storey is 2-10 m tall; bigger means cm or mm
+  let k = 1; if (span > 30) k = [0.01, 0.001].sort((a, b) => Math.abs(Math.log(span * a / 3.5)) - Math.abs(Math.log(span * b / 3.5)))[0];
+  if (k !== 1) for (let i = 0; i < out.length; i++) out[i] *= k;
+  return { V: out, upAxis: 'xyz'[ax], flipped: low < 0, scale: k };
+}
 function sampleMesh(V, F, densV = 500, densH = 100) {
   _seed = 12345;
   const nf = F.length / 3; const pv = [], nvv = [], ph = [], nh = [];
@@ -293,8 +317,52 @@ async function prepare(V, F, opts = {}, progress = async () => {}) {
     walls: S.map(s => ({ id: s.id, a: s.a.map(r4), b: s.b.map(r4), ret: !!s.is_return })), columns: cols.map((c, k) => ({ id: 'C' + (k + 1), c: c.c.map(r4), r: r4(c.r) })), targets: roundDeep(T) };
   return { model: compactModel(model), pack, stats: { walls: S.length, openings: openings.length, columns: cols.length, targets: T.length, open_ends: free.length } };
 }
+// ---------------------------------------------------------------- AR room capture -> model
+// rooms: [{pts:[[x,y],...] (floor corners in metres, plan coords), h: ceiling height m, doors:[{edge:k, t0, t1, head}] (t along edge from corner k, metres)}]
+function fromRooms(rooms, opts = {}) {
+  const S = [], openings = [], ceil = [], snapDeg = opts.square === false ? 0 : 4;
+  // dominant direction from the longest edge across all rooms, used for squaring walls
+  let best = null; for (const r of rooms) for (let k = 0; k < r.pts.length; k++) { const a = r.pts[k], b = r.pts[(k + 1) % r.pts.length], L = norm(sub(b, a)); if (!best || L > best[0]) best = [L, Math.atan2(b[1] - a[1], b[0] - a[0]) * R2D]; }
+  const base = best ? best[1] : 0;
+  let floorA = 0; const bands = new Map();
+  for (const r of rooms) {
+    const P = r.pts, n = P.length; if (n < 3) continue; let A2 = 0; for (let k = 0; k < n; k++) { const a = P[k], b = P[(k + 1) % n]; A2 += a[0] * b[1] - b[0] * a[1]; } const ccw = A2 > 0;
+    floorA += Math.abs(A2) / 2; const h = r.h || 2.44, hk = Math.round(h * 1e4) / 1e4; bands.set(hk, (bands.get(hk) || 0) + Math.abs(A2) / 2);
+    let cx = 0, cy = 0; P.forEach(p => { cx += p[0]; cy += p[1]; }); ceil.push({ xy: [cx / n, cy / n], h });
+    const first = S.length, edgePieces = [];
+    for (let k = 0; k < n; k++) {
+      const a = P[k], b = P[(k + 1) % n], e = sub(b, a), L = norm(e); if (L < 0.05) { edgePieces.push([]); continue; }
+      let ang = Math.atan2(e[1], e[0]) * R2D; if (snapDeg) { const rel = mod(ang - base + 45, 90) - 45; if (Math.abs(rel) < snapDeg) ang -= rel; }
+      const u = [Math.cos(ang * D2R), Math.sin(ang * D2R)], left = [-u[1], u[0]], dir = mod(Math.atan2(left[1], left[0]) * R2D, 180), nv = frame(dir)[0];
+      const mid = mul(add(a, b), 0.5), off = dot(mid, nv), inward = ccw ? left : mul(left, -1), side = dot(inward, nv) > 0 ? 1 : -1;
+      const ds = (r.doors || []).filter(d => d.edge === k).map(d => [Math.max(0, Math.min(d.t0, d.t1)), Math.min(L, Math.max(d.t0, d.t1)), d.head]).sort((x, y) => x[0] - y[0]);
+      const cuts = [0]; for (const d of ds) cuts.push(d[0], d[1]); cuts.push(L);
+      const pieces = [];
+      for (let q = 0; q + 1 < cuts.length; q += 2) { if (cuts[q + 1] - cuts[q] < 0.02) { pieces.push(null); continue; }
+        const pa = add(a, mul(u, cuts[q])), pb = add(a, mul(u, cuts[q + 1])), tv = frame(dir)[1];
+        S.push({ dir, off, a: add(mul(nv, off), mul(tv, dot(pa, tv))), b: add(mul(nv, off), mul(tv, dot(pb, tv))), rms: 0, side, ja: null, jb: null, zbot: 0, ztop: h }); pieces.push(S.length - 1); }
+      // openings between consecutive pieces
+      for (let q = 0; q < ds.length; q++) { const w1 = pieces[q], w2 = pieces[q + 1]; if (w1 != null && w2 != null) openings.push({ w1, e1: 'b', w2, e2: 'a', width: ds[q][1] - ds[q][0], head: ds[q][2] ?? null }); }
+      edgePieces.push(pieces);
+    }
+    // join corners: last piece of edge k to first piece of edge k+1
+    for (let k = 0; k < n; k++) { const A = (edgePieces[k] || []).filter(x => x != null), B = (edgePieces[(k + 1) % n] || []).filter(x => x != null); if (!A.length || !B.length) continue;
+      const i = A[A.length - 1], j = B[0]; S[i].jb = j; S[j].ja = i; }
+  }
+  rebuildEndpoints(S);
+  S.forEach((s, i) => s.id = wid(i));
+  const free = freeEnds(S).filter(([i, e]) => !openings.some(o => (o.w1 === i && o.e1 === e) || (o.w2 === i && o.e2 === e)));
+  const T = buildTargets(S, openings, [], ceil, free);
+  const created = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const areas = { floor_m2: Math.round(floorA * 10) / 10, ceiling_m2: Math.round(floorA * 10) / 10, ceilings: [...bands].map(([h, m2]) => ({ h, m2: Math.round(m2 * 10) / 10 })) };
+  const model = { project: opts.name || 'Project', level: opts.level || 'Level 1', z0: 0, units: 'm', created, source: 'ar', walls: S, openings, columns: [], floor_spots: [], ceilings: ceil, areas, free_ends: free, directions: [] };
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  const pack = { kind: 'scanverify-survey-pack', version: 1, project: model.project, level: model.level, created, units: 'm', source: 'ar',
+    walls: S.map(s => ({ id: s.id, a: s.a.map(r4), b: s.b.map(r4), ret: false })), columns: [], targets: roundDeep(T) };
+  return { model: compactModel(model), pack, stats: { walls: S.length, openings: openings.length, columns: 0, targets: T.length, open_ends: free.length, rooms: rooms.length } };
+}
 function roundDeep(x) { if (typeof x === 'number') return Math.round(x * 1e4) / 1e4; if (Array.isArray(x)) return x.map(roundDeep); if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = roundDeep(x[k]); return o; } return x; }
-function compactModel(m) { const M = roundDeep(m); M.walls.forEach(s => { s.off = Math.round(s.off * 1e6) / 1e6; }); M.areas = m.areas; M.ceilings = M.ceilings.map(c => ({ xy: c.xy.map(v => Math.round(v * 100) / 100), h: Math.round(c.h * 1000) / 1000 })); M.floor_spots = M.floor_spots.map(p => p.map(v => Math.round(v * 1000) / 1000)); return M; }
+function compactModel(m) { const M = roundDeep(m); M.walls.forEach(s => { s.off = Math.round(s.off * 1e6) / 1e6; }); M.areas = m.areas; M.ceilings = M.ceilings.map(c => ({ xy: c.xy.map(v => Math.round(v * 100) / 100), h: Math.round(c.h * 10000) / 10000 })); M.floor_spots = M.floor_spots.map(p => p.map(v => Math.round(v * 1000) / 1000)); return M; }
 
 // ---------------------------------------------------------------- adjust
 const SIG_SCAN = 0.020, SIG_LASER = 0.003, SIG_COL = 0.015;
@@ -377,6 +445,6 @@ function placeItems(M, items, log) { const S = M.walls, W = idxOf(M), out = [], 
     } catch (e) { log.push({ tid: it.id || '', type: ty, ref: it.label || '', flag: 'Could not place: ' + e.message }); } }
   return out; }
 
-const api = { parseOBJ, sampleMesh, prepare, finalize, frame, angdiff, lineInter, distseg, freeEnds, rebuildEndpoints, solveDense };
+const api = { parseOBJ, orientMesh, sampleMesh, prepare, fromRooms, finalize, frame, angdiff, lineInter, distseg, freeEnds, rebuildEndpoints, solveDense };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SVEngine = api;
 })(typeof self !== 'undefined' ? self : this);
