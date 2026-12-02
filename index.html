@@ -187,30 +187,41 @@ function renderList(){if(!pack)return;const ft=$('#ftype').value,fs=$('#fstat').
     return`<li data-t="${esc(t.tid)}" aria-current="${t.tid===cur}"><span class="st ${stat(t)}"></span><span class="tx"><b>${esc(t.tid)}</b> ${esc(TYPES[t.type])} · ${esc((t.walls||[t.id||'']).join(' / '))}</span><span class="v">${v}</span></li>`}).join('')||'<li>Nothing here</li>'}
 $('#list').onclick=e=>{const li=e.target.closest('li[data-t]');if(!li)return;cur=li.dataset.t;switchTab('measure');showTarget();renderList();focusTarget();toCard()};
 $('#ftype').onchange=renderList;$('#fstat').onchange=renderList;
-function fmt(m){return(m*1000).toFixed(0)+' mm'}
+function ftin(m){if(m==null||!isFinite(m))return'';const neg=m<0;let x=Math.round(Math.abs(m)/0.0254*16);const ft=Math.floor(x/192);x-=ft*192;const wi=Math.floor(x/16);let fr=x-wi*16,d=16;while(fr&&fr%2===0){fr/=2;d/=2}return(neg?'-':'')+ft+"' "+wi+(fr?' '+fr+'/'+d:'')+'"'}
+function UL(){return unitMode==='ftin'?'ft-in':unitMode==='m'?'m':'mm'}
+function fmt(m){return unitMode==='ftin'?ftin(m):unitMode==='m'?m.toFixed(3)+' m':(m*1000).toFixed(0)+' mm'}
+function toIn(m){if(m==null)return'';return unitMode==='ftin'?ftin(m):unitMode==='m'?m.toFixed(3):(m*1000).toFixed(0)}
 // ---------- target card
-function parseVal(s){if(s==null)return null;s=String(s).trim().replace(',', '.').replace(/[^0-9.\-]/g,'');if(!s)return null;let v=parseFloat(s);if(!isFinite(v))return null;
+function fnum(t){t=String(t||'').trim();if(!t)return 0;let v=0;for(const p of t.split(/\s+/)){if(p.includes('/')){const[a,b]=p.split('/');if(+b)v+=+a/+b}else v+=parseFloat(p)||0}return v}
+function parseVal(s){if(s==null)return null;s=String(s).trim();if(!s)return null;
+  if(unitMode==='ftin'){let t=s.toLowerCase().replace(/[’′`]/g,"'").replace(/[”″]|''/g,'"').replace(/feet|ft/g,"'").replace(/inches|inch|in/g,'"').replace(/,/g,'.');let ft=0,inch=0;
+    if(t.includes("'")){const i=t.indexOf("'");ft=parseFloat(t.slice(0,i))||0;inch=fnum(t.slice(i+1).replace(/"/g,'').replace(/-/g,' '))}
+    else if(t.includes('"'))inch=fnum(t.replace(/"/g,'').replace(/-/g,' '));
+    else if(/^-?\d+(\.\d+)?$/.test(t))ft=parseFloat(t);
+    else{const m=t.match(/^(\d+)[\s-]+(.+)$/);if(!m)return null;ft=+m[1];inch=fnum(m[2].replace(/-/g,' '))}
+    const v=(ft*12+inch)*0.0254;return isFinite(v)&&v!==0?v:null}
+  s=s.replace(',', '.').replace(/[^0-9.\-]/g,'');if(!s)return null;let v=parseFloat(s);if(!isFinite(v))return null;
   if(unitMode==='mm'||(unitMode==='auto'&&v>=100))v/=1000;return v}
 function showTarget(){const el=$('#tab-measure');if(!pack){el.innerHTML='<div class="empty"><h2>Load a survey pack</h2><p>Open the Projects tab: start a project from a scan, or try the sample.</p></div>';return}
   const t=pack.targets.find(x=>x.tid===cur);if(!t)return;const r=R[t.tid]||{};const i=pack.targets.indexOf(t);pending=null;
   let f='';
-  if(['span','thickness','column_offset'].includes(t.type))f=`<label for="v1">Laser reading</label><input id="v1" class="big" inputmode="decimal" autocomplete="off" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm">`;
-  if(t.type==='column')f=`<div class="chips" id="cm"><button data-m="dia" aria-pressed="${r.mode!=='circ'}">Diameter</button><button data-m="circ" aria-pressed="${r.mode==='circ'}">Circumference</button></div><label for="v1">Reading</label><input id="v1" class="big" inputmode="decimal" autocomplete="off" value="${r.raw!=null?(r.raw*1000).toFixed(0):''}" placeholder="mm">`;
-  if(t.type==='opening')f=`<div class="row"><div><label for="v1">Clear width</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm"></div><div><label for="v2">Head height</label><input id="v2" class="big" inputmode="decimal" value="${r.value2!=null?(r.value2*1000).toFixed(0):''}" placeholder="mm"></div></div>`;
-  if(t.type==='ceiling')f=`<label for="v1">Floor to ceiling</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?(r.value*1000).toFixed(0):''}" placeholder="mm">`;
+  if(['span','thickness','column_offset'].includes(t.type))f=`<label for="v1">Laser reading</label><input id="v1" class="big" inputmode="text" autocomplete="off" value="${r.value!=null?toIn(r.value):''}" placeholder="${UL()}">`;
+  if(t.type==='column')f=`<div class="chips" id="cm"><button data-m="dia" aria-pressed="${r.mode!=='circ'}">Diameter</button><button data-m="circ" aria-pressed="${r.mode==='circ'}">Circumference</button></div><label for="v1">Reading</label><input id="v1" class="big" inputmode="text" autocomplete="off" value="${r.raw!=null?toIn(r.raw):''}" placeholder="${UL()}">`;
+  if(t.type==='opening')f=`<div class="row"><div><label for="v1">Clear width</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?toIn(r.value):''}" placeholder="${UL()}"></div><div><label for="v2">Head height</label><input id="v2" class="big" inputmode="decimal" value="${r.value2!=null?toIn(r.value2):''}" placeholder="${UL()}"></div></div>`;
+  if(t.type==='ceiling')f=`<label for="v1">Floor to ceiling</label><input id="v1" class="big" inputmode="decimal" value="${r.value!=null?toIn(r.value):''}" placeholder="${UL()}">`;
   if(t.type==='open_end'){const res=r.resolution||{};const ch=[];(t.joins||[]).forEach(w=>ch.push([`joins:${w}`,`Turns the corner into ${w}`]));
-    if(t.next){ch.push(['glazing',`Window or glass to ${t.next.wall} (${(t.next.gap*1000).toFixed(0)} mm gap)`]);ch.push(['doorway',`Doorway to ${t.next.wall}`]);ch.push(['continues',`Solid wall continues to ${t.next.wall}`])}
+    if(t.next){ch.push(['glazing',`Window or glass to ${t.next.wall} (${fmt(t.next.gap)} gap)`]);ch.push(['doorway',`Doorway to ${t.next.wall}`]);ch.push(['continues',`Solid wall continues to ${t.next.wall}`])}
     ch.push(['ends','Wall really ends here']);const key=res.kind==='joins'?'joins:'+res.wall:res.kind;
     f=`<div class="chips" id="oe">${ch.map(([k,l])=>`<button data-k="${esc(k)}" aria-pressed="${k===key}">${esc(l)}</button>`).join('')}</div>
-    <div id="gl" class="row ${res.kind==='glazing'?'':'hide'}"><div><label for="g1">Sill height (mm)</label><input id="g1" inputmode="decimal" value="${res.sill!=null?(res.sill*1000).toFixed(0):''}"></div><div><label for="g2">Head height (mm)</label><input id="g2" inputmode="decimal" value="${res.head!=null?(res.head*1000).toFixed(0):''}"></div></div>
-    <div id="dw" class="${res.kind==='doorway'?'':'hide'}"><label for="d1">Doorway width (mm)</label><input id="d1" inputmode="decimal" value="${res.width!=null?(res.width*1000).toFixed(0):''}"></div>`}
+    <div id="gl" class="row ${res.kind==='glazing'?'':'hide'}"><div><label for="g1">Sill height (${UL()})</label><input id="g1" inputmode="decimal" value="${res.sill!=null?toIn(res.sill):''}"></div><div><label for="g2">Head height (${UL()})</label><input id="g2" inputmode="decimal" value="${res.head!=null?toIn(res.head):''}"></div></div>
+    <div id="dw" class="${res.kind==='doorway'?'':'hide'}"><label for="d1">Doorway width (${UL()})</label><input id="d1" inputmode="decimal" value="${res.width!=null?toIn(res.width):''}"></div>`}
   el.innerHTML=`<div><span class="tag">${esc(TYPES[t.type])}</span><span class="tag">${i+1} of ${pack.targets.length}</span>${r.status?`<span class="tag">${r.status==='skip'?'Skipped':'Done'}</span>`:''}</div>
    <div class="tid" style="margin:8px 0 6px">${esc(t.tid)}</div><p style="margin:0 0 6px">${esc(t.text)}</p>${f}
    <div class="warn" id="warn"></div>
    <label for="nt">Note</label><textarea id="nt" placeholder="Anything odd here">${esc(r.note||'')}</textarea>
    <div class="photo"><button class="ghost" id="ph">${r.photo?'Replace photo':'Add photo'}</button><span id="phv"></span></div>
    <div class="acts"><button class="ghost" id="prev">Back</button><button class="ghost" id="skip">Skip</button><button class="pri" id="save">Save &amp; next</button></div>
-   <p class="note">Testing without a laser? Type any number in mm and press Save. Laser in keyboard mode? Readings land in the box and Enter saves. Values under 100 are read as metres, 100 and over as millimetres.</p>`;
+   <p class="note">Testing without a laser? Type any reading and press Save. Laser in keyboard mode? Readings land in the box and Enter saves. Units are set on the Projects tab (now: ${UL()}). Feet-inches accepts 12' 6 1/4", 12 6, 150" or 12.52.</p>`;
   const v1=$('#v1');if(v1){v1.focus({preventScroll:true});v1.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v2=$('#v2');if(v2&&!v2.value&&document.activeElement===v1)v2.focus();else save()}})}
   const v2=$('#v2');if(v2)v2.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}});
   if($('#cm'))$('#cm').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cm').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
@@ -231,7 +242,7 @@ function showTarget(){const el=$('#tab-measure');if(!pack){el.innerHTML='<div cl
       if(t.type==='column'){const circ=$('#cm button[aria-pressed=true]').dataset.m==='circ';rec.mode=circ?'circ':'dia';rec.raw=v;v=circ?v/Math.PI:v}
       rec.value=+v.toFixed(4);if($('#v2'))rec.value2=parseVal($('#v2').value);
       const diff=v-t.scan,tol=Math.max(0.05,0.015*t.scan);
-      if(Math.abs(diff)>tol&&pending!==t.tid+':'+v){pending=t.tid+':'+v;warn(`This is ${(diff*1000).toFixed(0)} mm off the scan (${fmt(t.scan)}). Check you measured to the marked walls, then press Save again to keep it.`);return}
+      if(Math.abs(diff)>tol&&pending!==t.tid+':'+v){pending=t.tid+':'+v;warn(`This is ${fmt(Math.abs(diff))} ${diff>0?'longer':'shorter'} than the scan (${fmt(t.scan)}). Check you measured to the marked walls, then press Save again to keep it.`);return}
       if(Math.abs(diff)>tol)rec.flag='kept despite scan difference'}
     R[t.tid]=rec;persist();drawPlan();next(i)}
   function warn(m){const w=$('#warn');w.textContent=m;w.style.display='block'}}
@@ -247,12 +258,12 @@ function renderItems(){const el=$('#tab-items');if(!pack){el.innerHTML='<p>Load 
   el.innerHTML=`<h2>Add services and structure</h2><p class="note">Everything is located from walls you tap on the plan, so it lands exactly in the model.</p>
   <label for="ity">Type</label><select id="ity">${Object.entries(IT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><div id="itf"></div>
   <div class="acts"><button class="pri" id="itadd">Add item</button></div><div class="warn" id="itw"></div>
-  <h2 style="margin-top:22px">Ceiling heights anywhere</h2><div class="row"><div><label for="xh">Floor to ceiling (mm)</label><input id="xh" inputmode="decimal"></div><button id="xadd" style="flex:0 0 auto">Tap spot &amp; add</button></div>
+  <h2 style="margin-top:22px">Ceiling heights anywhere</h2><div class="row"><div><label for="xh">Floor to ceiling (${UL()})</label><input id="xh" inputmode="decimal"></div><button id="xadd" style="flex:0 0 auto">Tap spot &amp; add</button></div>
   <h2 style="margin-top:22px">Added (${items.length+xceil.length})</h2><ul class="list items">${items.map((it,k)=>`<li><span class="tx"><b>${esc(IT[it.type])}</b> ${esc(it.label||'')} · ${esc([it.ref_wall,it.end_wall,it.wall_a,it.wall_b].filter(Boolean).join(' / '))}</span><button class="ghost" data-del="${k}">Remove</button></li>`).join('')}${xceil.map((c,k)=>`<li><span class="tx"><b>Ceiling</b> ${fmt(c.h)}</span><button class="ghost" data-delc="${k}">Remove</button></li>`).join('')}</ul>`;
   const fld=()=>{const ty=$('#ity').value,run=['pipe','duct','beam'].includes(ty);
     const wp=(id,l)=>`<label for="${id}">${l}</label><div class="row"><input id="${id}" placeholder="W000"><button class="ghost" data-pick="${id}" style="flex:0 0 auto">Tap on plan</button></div>`;
-    const n=(id,l)=>`<div><label for="${id}">${l}</label><input id="${id}" inputmode="decimal" placeholder="mm"></div>`;
-    $('#itf').innerHTML=`<label for="il">Label</label><input id="il" placeholder="e.g. Sprinkler main">`+(run?wp('rw','Runs parallel to wall')+`<div class="row">${n('io','Wall face to centre (beam: to centre of beam)')}</div>`+wp('ew','Measured along from wall')+`<div class="row">${n('is','Start: distance from that wall')}${n('ie','End: distance from that wall')}</div><div class="row">${n('iz',ty==='beam'?'Floor to underside':'Floor to centreline')}${ty==='beam'?'':n('id','Diameter (blank if rectangular)')}${n('iw','Width')}${n('ih','Height / depth')}</div>`
+    const n=(id,l)=>`<div><label for="${id}">${l}</label><input id="${id}" inputmode="text" placeholder="${UL()}"></div>`;
+    $('#itf').innerHTML=`<label for="il">Label</label><input id="il" placeholder="e.g. Sprinkler main">`+(run?wp('rw','Runs parallel to wall')+`<div class="row">${n('io','Wall face to centre')}</div>`+wp('ew','Measured along from wall')+`<div class="row">${n('is','Start: distance from that wall')}${n('ie','End: distance from that wall')}</div><div class="row">${n('iz',ty==='beam'?'Floor to underside':'Floor to centreline')}${ty==='beam'?'':n('id','Diameter (blank if rectangular)')}${n('iw','Width')}${n('ih','Height / depth')}</div>`
       :wp('wa','Wall A')+wp('wb','Wall B')+`<div class="row">${n('da',ty==='riser'?'Wall A face to pipe centre':'Wall A face to nearest corner')}${n('db',ty==='riser'?'Wall B face to pipe centre':'Wall B face to nearest corner')}</div><div class="row">${n('z0','Bottom above floor')}${n('z1','Top above floor')}${ty==='riser'?n('id','Diameter'):n('iw','Width (along wall B)')+n('idp','Depth (from wall A)')}</div>`)+`<label for="im">Material / notes</label><input id="im">`;
     $('#itf').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>startPick('wall',id=>{$('#'+b.dataset.pick).value=id},'Tap the wall'))};
   $('#ity').onchange=fld;fld();
@@ -276,12 +287,12 @@ function renderProject(){const el=$('#tab-project');
   <div class="acts"><button class="pri" id="npgo">Choose .obj and build</button><button class="ghost" id="ldsample">Try the sample project</button></div>
   <div id="npprog" class="hide"><p id="npmsg" style="margin:12px 0 6px">Starting…</p><progress id="npbar" max="1" value="0"></progress></div><p class="note" id="npnote"></p>
   <h2 style="margin-top:24px">Settings</h2>
-  <label for="um">Laser units</label><select id="um"><option value="auto">Auto (under 100 = metres)</option><option value="mm">Always millimetres</option><option value="m">Always metres</option></select>
+  <label for="um">Laser units</label><select id="um"><option value="ftin">Feet &amp; inches</option><option value="auto">Metric auto (under 100 = metres)</option><option value="mm">Always millimetres</option><option value="m">Always metres</option></select>
   <h2 style="margin-top:24px">Move a project between devices</h2><p class="note">Projects are saved in this browser. To carry one from your computer to your phone (or back), save the project file and open it on the other device. It includes the plan, the checklist and every reading so far.</p>
   <div class="acts">${pack?'<button id="svproj">Save project file</button>':''}<button class="ghost" id="ldpack">Open a project file</button></div><p class="note" id="fmsg2"></p>`;
   if($('#svproj'))$('#svproj').onclick=async()=>{const m=await getModel();const data=JSON.stringify({kind:'scanverify-project',version:1,pack,model:m,state:{R,items,xceil}});const old=document.getElementById('fmsg');await save(fname('project.scanverify.json'),data);$('#fmsg2').textContent='Saved. Send this file to the other device (email, Drive, AirDrop) and open it there.'};
   if($('#gomeasure'))$('#gomeasure').onclick=()=>switchTab('measure');
-  $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode)};
+  $('#um').value=unitMode;$('#um').onchange=e=>{unitMode=e.target.value;LS.set('sv:unit',unitMode);showTarget();renderItems()};
   $('#ldpack').onclick=()=>$('#packfile').click();
   $('#ldsample').onclick=async()=>{await loadSample();switchTab('measure')};
   $('#npgo').onclick=()=>{if(!$('#npn').value.trim()){$('#npnote').textContent='Give the project a name first.';$('#npn').focus();return}$('#objfile').click()};
@@ -321,11 +332,24 @@ function renderFinish(){const el=$('#tab-finish');if(!pack){el.innerHTML='<h2>Fi
   el.innerHTML=`<h2>Finish: build the verified model</h2><p><b>${d}</b> of ${n} measured · ${sk} skipped · ${items.length} items · ${xceil.length} extra ceilings</p>
   <p class="note">You can build at any time; unmeasured parts keep their scan position, corrected by the overall scale your readings show.</p>
   <div class="acts"><button class="pri" id="fbuild">Build final model</button>${pack.sample?'<button class="ghost" id="ffill">Fill the rest with test readings</button>':''}<button class="ghost" id="fscan">Scan-only plan (DXF)</button></div>
-  <p class="note" id="fmsg"></p><div id="fout"></div>`;
+  <p class="note" id="fmsg"></p><div id="fout"></div>
+  <h2 style="margin-top:26px">Drywall takeoff</h2><p class="note">From the final model once built, otherwise straight from the scan. Walls count every scanned face (both sides of partitions), openings are left out, header strips above doors are added.</p>
+  <div class="row"><div><label for="tks">Sheet size</label><select id="tks"><option>4x8</option><option>4x10</option><option>4x12</option></select></div><div><label for="tkw">Waste %</label><input id="tkw" inputmode="decimal" value="10"></div><div><label for="tko">Studs o.c.</label><select id="tko"><option value="16">16"</option><option value="24">24"</option><option value="12">12"</option></select></div></div>
+  <div class="acts"><button class="pri" id="tkgo">Show takeoff</button><button class="ghost" id="tkdl">Download takeoff (Excel)</button></div><div id="tkout"></div>`;
   $('#fbuild').onclick=buildFinal;$('#fscan').onclick=async()=>{const m=await getModel();if(!m){$('#fmsg').textContent='The scan model for this project is not available on this device.';return}
     save(fname('scan_only_plan.dxf'),SVExport.dxf(m,null,null,`${pack.project} - ${pack.level} - SCAN ONLY (NOT FIELD-VERIFIED) - METRES`))};
   if($('#ffill'))$('#ffill').onclick=()=>{fillTest();renderFinish();$('#fmsg').textContent='Test readings added to everything not yet measured. They are made up from the scan with small errors, so the report will be marked TEST.'};
+  const tko=LS.get('sv:tko')||{};if(tko.sheet)$('#tks').value=tko.sheet;if(tko.waste!=null)$('#tkw').value=tko.waste;if(tko.oc)$('#tko').value=tko.oc;
+  $('#tkgo').onclick=()=>takeoffRun(false);$('#tkdl').onclick=()=>takeoffRun(true);
   if(final)showFinal()}
+async function takeoffRun(dlx){const o={sheet:$('#tks').value,waste:(parseFloat($('#tkw').value)||0)/100,oc:+$('#tko').value};LS.set('sv:tko',{sheet:o.sheet,waste:$('#tkw').value,oc:o.oc});
+  let M=final?final.model:await getModel(),info=final?final.info:null;if(!M){$('#tkout').textContent='The scan model for this project is not on this device.';return}
+  if(!M.areas){$('#tkout').textContent='This project was built with an older version. Build it again from its .obj to get ceiling areas.';}
+  const t=SVExport.takeoff(M,info,o),imp=unitMode==='ftin',A=m2=>imp?Math.round(m2/0.092903).toLocaleString()+' sq ft':m2.toFixed(1)+' m²',LF=m=>imp?Math.round(m/0.3048).toLocaleString()+' ft':m.toFixed(1)+' m',H=m=>imp?SVExport.ftinS(m):m.toFixed(2)+' m';
+  $('#tkout').innerHTML=`<div class="cards"><div><b>${A(t.total)}</b><span>Total board (walls ${A(t.board_walls)} + ceilings ${A(t.board_ceil)})</span></div><div><b>${t.sheets.toLocaleString()}</b><span>${esc(t.sheet)} sheets incl. ${(t.waste*100).toFixed(0)}% waste</span></div><div><b>${LF(t.track)}</b><span>Top + bottom track</span></div><div><b>${t.studs.toLocaleString()}</b><span>Studs @ ${t.oc}" o.c. (approx.)</span></div></div>
+   <label>Ceilings by height</label><ul class="list">${t.ceil.slice(0,8).map(c=>`<li><span class="tx">${esc(H(c.h))}</span><span class="v">${esc(A(c.m2))}</span></li>`).join('')||'<li>No ceiling data</li>'}</ul>
+   <p class="note">${final?'From the field-verified model.':'From the scan only. Build the final model after measuring for verified numbers.'} ${final&&final.test?'Includes TEST readings.':''} Check heights where the scan saw open structure instead of a ceiling.</p>`;
+  if(dlx)save(fname('drywall_takeoff.csv'),SVExport.takeoffCSV(M,t,`${pack.project} - ${pack.level} - Drywall takeoff${final?' (field-verified)':' (scan only)'}${final&&final.test?' TEST DATA':''}`,imp))}
 function fname(s){return (pack.project+'_'+pack.level).replace(/[^A-Za-z0-9]+/g,'_')+'_'+s}
 async function save(filename,data){const msg=$('#fmsg')||{};if(!dl){try{const u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg.textContent='Saved '+filename}catch(e){msg.textContent='Could not save '+filename}return}
   try{await dl.save({filename,data});msg.textContent='Saved '+filename}catch(e){msg.textContent='Not saved: '+filename}}
@@ -355,7 +379,7 @@ function switchTab(n){document.body.dataset.tab=n;document.querySelectorAll('nav
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)switchTab(b.dataset.tab)};
 async function loadSample(){try{setSync('Loading sample…');const p=await (await fetch('sample_pack.json')).json();loadPack(p,false);LS.set('sv:last',packId(p));setSync(db?'Connected':'Local only')}catch(e){setSync('Sample could not load')}}
 // ---------- boot
-document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'auto';showTarget();renderProject();renderItems();renderFinish();
+document.body.dataset.tab='project';document.body.dataset.nopack='1';unitMode=LS.get('sv:unit')||'ftin';showTarget();renderProject();renderItems();renderFinish();
 const last=LS.get('sv:last');if(last&&LS.get('sv:pack:'+last))loadPack(LS.get('sv:pack:'+last),true);
 (async()=>{const C=typeof claude!=='undefined'&&claude&&claude.use?claude:null;
   if(C){try{dl=await C.use('downloads')}catch(e){}try{db=await C.use('db')}catch(e){db=null}}

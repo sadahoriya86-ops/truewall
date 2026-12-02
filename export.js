@@ -129,6 +129,50 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;b
 <p>Rejected readings: <b>${s.flags}</b> · scan gaps answered: <b>${s.open_ends}</b> · ceiling heights: <b>${s.ceilings}</b>${s.kz ? ` (vertical scale ${s.kz.toFixed(4)})` : ''} · items placed: <b>${s.items}</b> · largest wall move: <b>${s.max_shift.toFixed(0)} mm</b></p>
 <h2>All checks</h2><table><tr><th>ID</th><th>Type</th><th>Reference</th><th>Scan</th><th>Laser</th><th>Scan error</th><th>Final residual</th><th>Status</th></tr>${log.map(row).join('')}</table></body></html>`;
 }
-const api = { dxf, ifc, report, summary };
+// ------------------------------------------------------------- drywall takeoff
+const SHEETS = { '4x8': 32, '4x10': 40, '4x12': 48 };
+function wallBodies(M) {
+  const S = M.walls, used = new Set(), out = [];
+  S.forEach((s, i) => { if (used.has(i)) return; const L = norm(sub(s.b, s.a)); if (L < 0.05) { used.add(i); return; }
+    const [nv, tv] = frame(s.dir), behind = mul(nv, -(s.side || 1)); let partner = null;
+    if (!s.is_return) for (let j = 0; j < S.length; j++) { const o = S[j]; if (j === i || used.has(j) || o.is_return || angdiff(s.dir, o.dir) > 1.5) continue; const sg = dot(frame(o.dir)[0], nv) > 0 ? 1 : -1, d = sg * o.off - s.off;
+      if (d * dot(behind, nv) > 0.05 && d * dot(behind, nv) < 0.6) { const r1 = [dot(s.a, tv), dot(s.b, tv)].sort((x, y) => x - y), r2 = [dot(o.a, tv), dot(o.b, tv)].sort((x, y) => x - y); if (Math.min(r1[1], r2[1]) - Math.max(r1[0], r2[0]) > 0.5 * Math.min(r1[1] - r1[0], r2[1] - r2[0])) { partner = [j, Math.abs(d)]; break; } } }
+    used.add(i); if (partner) used.add(partner[0]);
+    const faces = [i].concat(partner ? [partner[0]] : []), H = f => Math.max((S[f].ztop ?? M.z0 + 2.4) - M.z0, 0);
+    out.push({ ids: faces.map(f => S[f].id), length: Math.max(...faces.map(f => norm(sub(S[f].b, S[f].a)))), height: Math.max(...faces.map(H)), thickness: partner ? partner[1] : null,
+      faces: faces.length, face_area: faces.reduce((a, f) => a + norm(sub(S[f].b, S[f].a)) * H(f), 0), verified: faces.some(f => S[f].verified), is_return: !!s.is_return }); });
+  return out;
+}
+function takeoff(M, info, o = {}) {
+  const sheet = SHEETS[o.sheet || '4x8'] * 0.092903, waste = o.waste ?? 0.1, oc = (o.oc || 16) * 0.0254, kz = (info && info.kz) || 1, k2 = ((info && info.scale) || 1) ** 2;
+  const walls = wallBodies(M), S = M.walls;
+  // header strips above openings (gap in both faces), default door head 7'-0"
+  let header = 0, openings = 0;
+  const ops = (M.openings || []).concat((M.extras || {}).doorways || []);
+  for (const op of ops) { const p = S[op.w1][op.e1], q = S[op.w2][op.e2], w = op.field_width ?? norm(sub(q, p)), hw = Math.max((S[op.w1].ztop ?? M.z0 + 2.4) - M.z0, 0), hd = op.field_head ?? op.head ?? 2.134;
+    if (hw > hd) header += w * (hw - hd) * 2; openings++; }
+  for (const f of (M.extras || {}).infill || []) { const p = S[f.w1][f.e1], q = S[f.w2][f.e2], L = norm(sub(q, p)), h = Math.max((S[f.w1].ztop ?? M.z0 + 2.4) - M.z0, 0);
+    if (L > 0.05) walls.push({ ids: [S[f.w1].id + '>' + S[f.w2].id + ' (field infill)'], length: L, height: h, thickness: null, faces: 1, face_area: L * h, verified: true, is_return: false }); }
+  const board_walls = walls.reduce((a, w) => a + w.face_area, 0) + header;
+  const ceil = (M.areas && M.areas.ceilings || []).map(b => ({ h: b.h * kz, m2: b.m2 * k2 })); const board_ceil = ceil.reduce((a, b) => a + b.m2, 0);
+  const track = walls.filter(w => !w.is_return || w.length > 0.3).reduce((a, w) => a + 2 * w.length, 0);
+  const studs = walls.reduce((a, w) => a + Math.ceil(w.length / oc) + 1, 0) + openings * 4;
+  const total = board_walls + board_ceil;
+  return { walls, ceil, header, openings, board_walls, board_ceil, track, studs, total, sheets: Math.ceil(total * (1 + waste) / sheet), sheet: o.sheet || '4x8', waste, oc: o.oc || 16, floor_m2: (M.areas && M.areas.floor_m2 || 0) * k2 };
+}
+const ft = m => m / 0.3048, sf = m2 => m2 / 0.092903;
+function ftinS(m) { let x = Math.round(m / 0.0254 * 4); const f = Math.floor(x / 48); x -= f * 48; const i = Math.floor(x / 4), q = x - i * 4; return `${f}' ${i}${q ? ' ' + ['', '1/4', '1/2', '3/4'][q] : ''}"`; }
+function takeoffCSV(M, t, title, imperial = true) {
+  const L = imperial ? m => ftinS(m) : m => m.toFixed(3), A = imperial ? m2 => sf(m2).toFixed(1) : m2 => m2.toFixed(2), LF = imperial ? m => ft(m).toFixed(1) : m => m.toFixed(2);
+  const uA = imperial ? 'sq ft' : 'm2', uL = imperial ? 'ft' : 'm', q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [[title], [`Sheet ${t.sheet}, waste ${(t.waste * 100).toFixed(0)}%, studs @ ${t.oc}" o.c.`], [],
+    ['SUMMARY'], ['Wall board (both faces, net of openings, incl. headers)', A(t.board_walls), uA], ['Ceiling board', A(t.board_ceil), uA], ['Total board', A(t.total), uA],
+    [`Sheets ${t.sheet} incl. waste`, t.sheets, 'sheets'], ['Top + bottom track', LF(t.track), uL], ['Studs (approx.)', t.studs, 'pcs'], ['Openings', t.openings, ''], ['Floor area (scan)', A(t.floor_m2), uA], [],
+    ['CEILINGS BY HEIGHT'], ['Height', 'Area (' + uA + ')'], ...t.ceil.map(c => [L(c.h), A(c.m2)]), [],
+    ['WALLS'], ['Wall faces', 'Length', 'Height', 'Thickness', 'Faces', 'Board area (' + uA + ')', 'Field-verified'],
+    ...t.walls.map(w => [w.ids.join(' + '), L(w.length), L(w.height), w.thickness ? L(w.thickness) : 'single face', w.faces, A(w.face_area), w.verified ? 'yes' : 'scan only'])];
+  return '﻿' + rows.map(r => r.map(c => typeof c === 'number' ? c : q(c)).join(',')).join('\r\n');
+}
+const api = { dxf, ifc, report, summary, takeoff, takeoffCSV, ftinS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SVExport = api;
 })(typeof self !== 'undefined' ? self : this);

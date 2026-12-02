@@ -213,6 +213,15 @@ function ceilings(Ph, Nh, z0, cell = 3) {
   return out;
 }
 
+function areas(Ph, Nh, z0, c = 0.25) {
+  const n = Ph.length / 3, fl = new Set(), ce = new Map();
+  for (let i = 0; i < n; i++) { const z = Ph[3 * i + 2], k = Math.floor(Ph[3 * i] / c) * 100003 + Math.floor(Ph[3 * i + 1] / c);
+    if (Nh[3 * i + 2] > 0.9 && Math.abs(z - z0) < 0.15) fl.add(k);
+    else if (Nh[3 * i + 2] < -0.9 && z > z0 + 2 && z < z0 + 12) { const a = ce.get(k); if (a === undefined || z < a) ce.set(k, z); } }
+  const bands = new Map(); for (const [k, z] of ce) { if (!fl.has(k)) continue; const h = Math.round((z - z0) / 0.1) * 0.1; bands.set(h, (bands.get(h) || 0) + c * c); }
+  const ceil = [...bands].map(([h, m2]) => ({ h: Math.round(h * 100) / 100, m2: Math.round(m2 * 10) / 10 })).filter(b => b.m2 >= 1).sort((a, b) => b.m2 - a.m2);
+  return { floor_m2: Math.round(fl.size * c * c * 10) / 10, ceiling_m2: Math.round(ceil.reduce((a, b) => a + b.m2, 0) * 10) / 10, ceilings: ceil };
+}
 // ---------------------------------------------------------------- survey
 const wid = i => 'W' + String(i + 1).padStart(3, '0');
 function cross(p, q, a, b) { const o = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return o(p, q, a) * o(p, q, b) < 0 && o(a, b, p) * o(a, b, q) < 0; }
@@ -273,19 +282,19 @@ async function prepare(V, F, opts = {}, progress = async () => {}) {
   await progress('Finding openings and columns', 0.7);
   const openings = detectOpenings(S, d.Pv, z0, G); const cols = detectColumns(d.Pv, z0);
   await progress('Floor levels and ceilings', 0.82);
-  const spots = floorSpots(d.Ph, d.Nh, z0), ceil = ceilings(d.Ph, d.Nh, z0);
+  const spots = floorSpots(d.Ph, d.Nh, z0), ceil = ceilings(d.Ph, d.Nh, z0), ar = areas(d.Ph, d.Nh, z0);
   await progress('Building the measurement checklist', 0.92);
   const T = buildTargets(S, openings, cols, ceil, free);
   S.forEach((s, i) => s.id = wid(i));
   const created = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  const model = { project: opts.name || 'Project', level: opts.level || 'Level 1', z0, units: 'm', created, walls: S, openings, columns: cols, floor_spots: spots, ceilings: ceil, free_ends: free, directions: dirs };
+  const model = { project: opts.name || 'Project', level: opts.level || 'Level 1', z0, units: 'm', created, walls: S, openings, columns: cols, floor_spots: spots, ceilings: ceil, areas: ar, free_ends: free, directions: dirs };
   const r4 = v => Math.round(v * 1e4) / 1e4;
   const pack = { kind: 'scanverify-survey-pack', version: 1, project: model.project, level: model.level, created, units: 'm',
     walls: S.map(s => ({ id: s.id, a: s.a.map(r4), b: s.b.map(r4), ret: !!s.is_return })), columns: cols.map((c, k) => ({ id: 'C' + (k + 1), c: c.c.map(r4), r: r4(c.r) })), targets: roundDeep(T) };
   return { model: compactModel(model), pack, stats: { walls: S.length, openings: openings.length, columns: cols.length, targets: T.length, open_ends: free.length } };
 }
 function roundDeep(x) { if (typeof x === 'number') return Math.round(x * 1e4) / 1e4; if (Array.isArray(x)) return x.map(roundDeep); if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = roundDeep(x[k]); return o; } return x; }
-function compactModel(m) { const M = roundDeep(m); M.walls.forEach(s => { s.off = Math.round(s.off * 1e6) / 1e6; }); M.ceilings = M.ceilings.map(c => ({ xy: c.xy.map(v => Math.round(v * 100) / 100), h: Math.round(c.h * 1000) / 1000 })); M.floor_spots = M.floor_spots.map(p => p.map(v => Math.round(v * 1000) / 1000)); return M; }
+function compactModel(m) { const M = roundDeep(m); M.walls.forEach(s => { s.off = Math.round(s.off * 1e6) / 1e6; }); M.areas = m.areas; M.ceilings = M.ceilings.map(c => ({ xy: c.xy.map(v => Math.round(v * 100) / 100), h: Math.round(c.h * 1000) / 1000 })); M.floor_spots = M.floor_spots.map(p => p.map(v => Math.round(v * 1000) / 1000)); return M; }
 
 // ---------------------------------------------------------------- adjust
 const SIG_SCAN = 0.020, SIG_LASER = 0.003, SIG_COL = 0.015;
